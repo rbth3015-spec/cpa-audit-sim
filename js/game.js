@@ -17,6 +17,7 @@
   'use strict';
 
   var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return [].slice.call((r || document).querySelectorAll(s)); };
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
   var esc = window.FORMATS.esc;
   var SEASON = window.SEASON, AE = window.AE, FX = window.FX;
@@ -463,7 +464,8 @@
   }
 
   /* ============================================================
-     홈
+     홈 — 게임 타이틀 · 사건 파일 고르기
+     ↑↓ 메뉴 · ←→ 회사 · Enter 고른 것. 마우스를 올려도 고른 것이 따라온다.
      ============================================================ */
   // 홈의 등장인물 — 두 줄 (법인 · 회사)
   function homeCast() {
@@ -473,7 +475,57 @@
       [(window.COMPANY || {}).name || '회사', (order.client || []).slice(0, 5)]
     ];
   }
-  var TONE_CLS = { bad: 'tone-bad', warn: 'tone-warn', ok: 'tone-ok' };
+  // 회사마다 첫 화면에 까는 컬러 사진 (없으면 회사의 장면 사진)
+  var KEYART = { seorin: 'key', raon: 'clinic', gureum: 'noc', haneul: 'board', daon: 'store', haesol: 'site' };
+  // 경력 — 끝낸 시즌의 회사별 최고 등급으로 오른다. 기록(history)을 읽기만 한다
+  var RANKS = [
+    { name: '어쏘' },
+    { name: '시니어', min: 'B', n: 2 },
+    { name: '매니저', min: 'B', n: 4 },
+    { name: '이사', min: 'A', n: 6 }
+  ];
+  var GRADE_ORDER = 'DCBAS';
+  function gradeAtLeast(g, min) { return !!g && GRADE_ORDER.indexOf(g) >= GRADE_ORDER.indexOf(min); }
+  // 시즌 등급 — 감리 결과 통지서와 같은 셈
+  function seasonGrade(h) {
+    var base = letter(h.avg || 0);
+    return h.tone === 'bad' ? 'D' : h.tone === 'warn' ? (base === 'S' || base === 'A' ? 'B' : base) : base;
+  }
+  function bestByCo(history) {
+    var out = {};
+    history.forEach(function (h) {
+      if (!h.co) return;
+      var g = seasonGrade(h), o = out[h.co] || (out[h.co] = { g: null, n: 0 });
+      o.n++;
+      if (!gradeAtLeast(o.g, g)) o.g = g;
+    });
+    return out;
+  }
+  function career(best, books) {
+    function count(min) { return books.filter(function (b) { return gradeAtLeast((best[b.name] || {}).g, min); }).length; }
+    var at = 0;
+    for (var i = 1; i < RANKS.length; i++) {
+      if (count(RANKS[i].min) >= Math.min(RANKS[i].n, books.length)) at = i; else break;
+    }
+    var nx = RANKS[at + 1], need = nx ? Math.min(nx.n, books.length) : 0;
+    return { rank: RANKS[at].name, step: at, next: nx ? { name: nx.name, min: nx.min, need: need, have: Math.min(count(nx.min), need) } : null };
+  }
+  // 갈림길이 있는 회사 — 지나 본 경로 / 전체
+  function routeInfo(P, b) {
+    var total = 1, any = false;
+    (((b || {}).data || {}).SCENES || []).forEach(function (sc) {
+      if (!sc.fork) return;
+      var names = {};
+      (sc.variants || []).forEach(function (v) { if (v.route) names[v.route] = 1; });
+      var n = Object.keys(names).length;
+      if (n) { total *= n; any = true; }
+    });
+    return any ? { got: Object.keys(((P.routes || {})[b.id]) || {}).length, total: total } : null;
+  }
+  function keyArt(b) {
+    var k = KEYART[b.id];
+    return window.ART.sceneSrc(k && window.ART.has(k) ? k : b.art);
+  }
 
   function ago(t) {
     var m = Math.round((Date.now() - t) / 60000);
@@ -483,76 +535,115 @@
     return h < 24 ? h + '시간 전' : Math.round(h / 24) + '일 전';
   }
 
-  var homeSeen = false;
+  var homeSeen = false, homeFocus = 0, homeArtPrev = null;
   function home() {
     stopClock();
     closeOverlays();
     if (window.SEASONS) window.SEASONS.use(prog().company || window.SEASONS.current().id);
     S = null; mode = null; cur = null; practice = null;
-    var P = prog(), run = load(RUN, null), hist = ((load(STORE, {}) || {}).history || []).slice(-3).reverse();
+    var P = prog(), run = load(RUN, null), history = (load(STORE, {}) || {}).history || [];
     var cards = SEASON.cardIndex(), learned = cards.filter(function (c) { return P.cards[c.label] === 'learned'; }).length;
-    var books = window.SEASONS ? window.SEASONS.list() : [];
-    var book = window.SEASONS ? window.SEASONS.current() : { id: '-', name: '' };
     var C = window.COMPANY;
+    var books = window.SEASONS ? window.SEASONS.list() : [];
+    var book = window.SEASONS ? window.SEASONS.current() : { id: '-', name: C.name, tag: '', brief: '', art: 'desk', data: { SCENES: window.SCENES } };
+    if (!books.length) books = [book];
+    var best = bestByCo(history), car = career(best, books);
     var themeName = { auto: '화면 자동', light: '화면 밝게', dark: '화면 어둡게' }[load(THEME, 'auto')];
-    var intro = !homeSeen;            // 제목 연출은 처음 한 번 — 회사를 바꿀 때마다 메뉴가 다시 떠오르지 않게
+    var intro = !homeSeen;            // 제목 연출은 처음 한 번 — 회사를 바꿀 때마다 다시 떠오르지 않게
     homeSeen = true;
+    var art = keyArt(book), prevArt = homeArtPrev && homeArtPrev !== art ? homeArtPrev : null;
+    homeArtPrev = art;
+
+    var runBook = run && run.company && window.SEASONS ? window.SEASONS.find(run.company) : null;
+    var items = [
+      ['new', '새 시즌', '장면 ' + window.SCENES.length + ' · ' + window.SCENES[0].chapter + ' → 감사의견'],
+      run && run.snap ? ['continue', '이어하기', (runBook && runBook.id !== book.id ? runBook.name.replace('㈜', '') + ' · ' : '') +
+        '장면 ' + pad(Math.min(runScenes(run), run.snap.i + 1)) + ' · ' + ago(run.at)] : null,
+      ['practice', '연습 모드', P.wrong.length ? '오답 ' + P.wrong.length + '문항' : '분야 · 형식 골라 풀기'],
+      ['binder', '조서 보관함', '개념 카드 ' + learned + ' / ' + cards.length],
+      window.AIGRADE ? ['grade', '채점 방식', window.AIGRADE.sub()] : null
+    ].filter(Boolean);
+    if (homeFocus >= items.length) homeFocus = 0;
+
+    var rk = car.next
+      ? '<span class="rk-next">다음 <b>' + car.next.name + '</b> · 회사 ' + car.next.need + '곳 ' + car.next.min + ' 이상</span>' +
+        '<span class="rk-bar" aria-hidden="true">' + Array.apply(null, Array(car.next.need)).map(function (_, i) { return '<i' + (i < car.next.have ? ' class="on"' : '') + '></i>'; }).join('') + '</span>' +
+        '<span class="rk-n">' + car.next.have + ' / ' + car.next.need + '</span>'
+      : '<span class="rk-next">회사 ' + books.length + '곳 모두 A 이상</span>';
+
+    var tick = '<svg class="lg-tick" viewBox="0 0 120 80" aria-hidden="true"><path d="M8 44 C16 50 24 58 34 70 C52 40 78 18 112 6"/></svg>';
 
     $('#screen-home').innerHTML =
-      '<div class="home' + (intro ? ' intro' : '') + '">' +
-        '<div class="hero-media">' + window.ART.title() + '</div><div class="hero-shade"></div>' +
-        '<div class="home-top"><span class="k">세종회계법인 · 제6기 정기감사</span><div class="top-b">' +
-          (window.AIGRADE ? '<button type="button" data-act="grade">' + esc(window.AIGRADE.label()) + '</button>' : '') +
-          '<button type="button" data-act="snd">' + (FX.isOn() ? '소리 켬' : '소리 끔') + '</button>' +
-          '<button type="button" data-act="theme">' + themeName + '</button></div></div>' +
-        '<div class="home-grid"><div class="home-l">' +
-          '<div class="brand"><span class="kick">CPA 2차 회계감사 · 실전 시뮬레이션</span>' +
-            '<h1>감사 시즌<em>2026</em></h1><p>' + esc(book.brief || '') + '</p></div>' +
-          '<div class="menu">' +
-            '<button type="button" class="m primary" data-act="new"><div><b>새 시즌</b><span>장면 ' + window.SCENES.length + ' · ' + esc(window.SCENES[0].chapter) + ' → 감사의견</span></div><kbd>Enter</kbd></button>' +
-            (run && run.snap ? '<button type="button" class="m" data-act="continue"><div><b>이어하기</b><span>장면 ' + pad(Math.min(runScenes(run), run.snap.i + 1)) + ' · 시즌 ' + run.snap.seed + ' · ' + ago(run.at) + '</span></div><span class="arrow">→</span></button>' : '') +
-            '<button type="button" class="m" data-act="practice"><div><b>연습 모드</b><span>분야 · 형식 골라 풀기' + (P.wrong.length ? ' · 오답 ' + P.wrong.length : '') + '</span></div><span class="arrow">→</span></button>' +
-            '<button type="button" class="m" data-act="binder"><div><b>조서 보관함</b><span>개념 카드 ' + learned + ' / ' + cards.length + (P.last ? ' · 지난 시즌 조서' : '') + '</span></div><span class="arrow">→</span></button>' +
-            (window.AIGRADE ? '<button type="button" class="m" data-act="grade"><div><b>채점 방식</b><span class="gr-sub">' + esc(window.AIGRADE.sub()) + '</span></div><span class="arrow">→</span></button>' : '') +
-          '</div>' +
+      '<div class="home' + (intro ? ' pre' : '') + '" data-co="' + esc(book.id) + '">' +
+        '<div class="ka" aria-hidden="true">' +
+          (prevArt ? '<i class="ka-l out" style="background-image:url(' + prevArt + ')"></i>' : '') +
+          '<i class="ka-l" style="background-image:url(' + art + ')"></i></div>' +
+        '<div class="ka-shade" aria-hidden="true"></div>' +
+        '<header class="h-top">' +
+          '<div class="career r' + car.step + '"><span class="rk-k">경력</span><b class="rk-v">' + car.rank + '</b>' + rk + '</div>' +
+          '<div class="h-set"><span class="h-keys">방향키로 고르기 · Enter</span>' +
+            '<button type="button" data-act="snd">' + (FX.isOn() ? '소리 켬' : '소리 끔') + '</button>' +
+            '<button type="button" data-act="theme">' + themeName + '</button></div>' +
+        '</header>' +
+        '<section class="h-main">' +
+          '<h1 class="logo"><span class="lg-a">감사 시즌' + tick + '</span>' +
+            '<span class="lg-b"><em>2026</em>CPA 2차 회계감사</span></h1>' +
+          '<p class="logline">' + esc(book.brief || '') + '</p>' +
+          '<nav class="h-menu" aria-label="메뉴">' + items.map(function (it, i) {
+            return '<button type="button" class="hm' + (i === homeFocus ? ' on' : '') + '" data-act="' + it[0] + '" data-i="' + i + '">' +
+              '<b>' + esc(it[1]) + '</b><span' + (it[0] === 'grade' ? ' class="gr-sub"' : '') + '>' + esc(it[2]) + '</span></button>';
+          }).join('') + '</nav>' +
           '<div class="seedbox"><label for="seed">시즌 코드</label><input id="seed" inputmode="numeric" maxlength="6" placeholder="무작위">' +
             '<button type="button" data-act="seed">이 코드로 시작</button></div>' +
-        '</div><div class="home-r">' +
-          (books.length > 1 ? '<div class="pick-co">' + books.map(function (b) {
-            return '<button type="button" class="co' + (b.id === book.id ? ' on' : '') + '" data-act="co" data-co="' + b.id + '" title="' + esc(b.tag) + '">' +
-              '<b>' + esc(b.name.replace('㈜', '')) + '</b></button>';
-          }).join('') + '</div>' : '') +
-          '<div class="card-d"><div class="cd-h"><b>감사 대상</b><span>' + esc(C.fy) + '</span></div><table>' +
-            [['회사', C.name + ' · ' + C.market], ['논점', book.tag || ''], ['경로', routeCount(P, book.id)], ['업종', C.industry], ['매출액', C.revenue], ['자산총계', C.assets], ['중요성', C.materiality + ' · 수행 ' + C.pm]]
-              .filter(function (r) { return r[1]; })
-              .map(function (r) { return '<tr><th>' + esc(r[0]) + '</th><td>' + esc(r[1]) + '</td></tr>'; }).join('') + '</table></div>' +
-          homeCast().map(function (row) {
-            return '<div class="cast-row"><span class="cr-h">' + esc(row[0]) + '</span><div class="team">' + row[1].map(function (w) {
-              var c = cast(w);
-              return '<button type="button" class="mem" data-act="person" data-who="' + w + '" title="' + esc(c.tag || '') + '">' +
-                window.ART.card(w, 'pc') + '<div><b>' + esc(c.name) + '</b><span>' + esc(c.role).replace('관리검토자', '관리<wbr>검토자') + '</span></div></button>';
-            }).join('') + '</div></div>';
-          }).join('') +
-          '<div class="stats-h"><div><span class="k">시즌</span><b>' + (P.plays || 0) + '<small>회</small></b></div>' +
-            '<div><span class="k">최고 평균</span><b>' + (P.best ? P.best : '—') + '</b></div>' +
-            '<div><span class="k">카드 수집</span><b>' + learned + '<small>/' + cards.length + '</small></b></div></div>' +
-          (hist.length ? '<table class="hist">' + hist.map(function (h) {
-            return '<tr><td class="mono">' + h.seed + '</td><td>' + esc((h.co || '').replace('㈜', '')) + '</td>' +
-              '<td class="' + (TONE_CLS[h.tone] || '') + '">' + esc(h.end) + '</td>' +
-              '<td class="mono">평균 ' + h.avg + '</td></tr>';
-          }).join('') + '</table>' : '') +
-        '</div></div>' +
+        '</section>' +
+        '<section class="files" aria-label="감사 대상">' + books.map(function (b, i) {
+          var on = b.id === book.id, bg = best[b.name], ri = routeInfo(P, b);
+          var st = bg ? '<span class="f-gr g-' + bg.g + '" title="최고 등급">' + bg.g + '</span>' : '';
+          var pips = ri ? '<span class="f-rt" title="경로 ' + ri.got + ' / ' + ri.total + '">' + Array.apply(null, Array(ri.total)).map(function (_, k) { return '<i' + (k < ri.got ? ' class="on"' : '') + '></i>'; }).join('') + '</span>' : '';
+          return '<div class="file' + (on ? ' on' : '') + '" data-co="' + esc(b.id) + '">' +
+            '<button type="button" class="f-pick" data-act="co" data-co="' + esc(b.id) + '" aria-pressed="' + on + '">' +
+              '<span class="f-no">' + pad(i + 1) + '</span>' + st +
+              '<b class="f-nm">' + esc(b.name.replace('㈜', '')) + '</b>' +
+              '<span class="f-tag">' + esc(b.tag || '') + '</span>' + pips + '</button>' +
+            (on ? '<div class="f-more">' +
+              '<p class="f-meta">' + esc([C.market, C.industry].filter(Boolean).join(' · ')) + '</p>' +
+              '<dl class="f-fig">' + [['매출액', C.revenue], ['자산총계', C.assets], ['중요성', C.materiality]].filter(function (r) { return r[1]; })
+                .map(function (r) { return '<div><dt>' + esc(r[0]) + '</dt><dd>' + esc(r[1]) + '</dd></div>'; }).join('') + '</dl>' +
+              '<div class="f-cast">' + homeCast()[1][1].map(function (w) {
+                var c = cast(w);
+                return '<button type="button" class="f-p" data-act="person" data-who="' + w + '" title="' + esc(c.name + ' · ' + c.role) + '">' + window.ART.face(w, null, 'av') + '</button>';
+              }).join('') + '<span class="f-cast-k">' + (bg ? '완료 ' + bg.n + '회' + (ri ? ' · 경로 ' + ri.got + ' / ' + ri.total : '') : '등장인물') + '</span></div>' +
+            '</div>' : '') +
+          '</div>';
+        }).join('') + '</section>' +
       '</div>';
     show('home');
     // 이 PC 의 채점 서버가 있는지는 조금 뒤에 안다 — 알게 되면 단추 글을 맞춘다
     if (window.AIGRADE) window.AIGRADE.probe().then(gradeLabels);
 
-    var v = $('#title-v');
-    if (v) v.addEventListener('ended', function () {
-      v.classList.add('done');
-      var k = $('.title-key');
-      if (k) k.classList.add('on');
-    });
+    var root = $('#screen-home .home');
+    // 제목 연출은 글꼴이 다 온 뒤에 — 한글 글꼴은 조각으로 오므로 화면에 쓸 글자로 미리 받는다 (늦어도 1.5초)
+    if (intro) {
+      var go = function () { if (root.classList.contains('pre')) { root.classList.remove('pre'); root.classList.add('intro'); } };
+      if (document.fonts && document.fonts.load) {
+        var txt = root.textContent;
+        Promise.all(['900 120px Hahmlet', '800 26px Hahmlet', '400 18px "Nanum Myeongjo"'].map(function (f) {
+          return document.fonts.load(f, txt).catch(function () {});
+        })).then(go);
+      }
+      setTimeout(go, 1500);
+    }
+    // 사진이 마우스를 조금 따라온다 (움직임 줄이기 설정이면 가만히)
+    if (!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches)) {
+      root.onmousemove = function (e) {
+        root.style.setProperty('--mx', (e.clientX / window.innerWidth - .5).toFixed(3));
+        root.style.setProperty('--my', (e.clientY / window.innerHeight - .5).toFixed(3));
+      };
+    }
+    $('#screen-home .h-menu').onmouseover = function (e) {
+      var b = e.target.closest('.hm');
+      if (b) homeFocusTo(+b.getAttribute('data-i'), true);
+    };
 
     $('#screen-home').onclick = function (e) {
       var b = e.target.closest('[data-act]');
@@ -563,14 +654,7 @@
       else if (act === 'practice') practicePicker();
       else if (act === 'binder') openBinder(null, 'E');
       else if (act === 'person') openBinder(null, 'G', b.getAttribute('data-who'));
-      else if (act === 'co') {
-        var P2 = prog();
-        P2.company = b.getAttribute('data-co');
-        saveProg(P2);
-        window.SEASONS.use(P2.company);
-        FX.play('flip');
-        home();
-      }
+      else if (act === 'co') homeCompany(b.getAttribute('data-co'));
       else if (act === 'seed') {
         var n = parseInt($('#seed').value, 10);
         newSeason(isNaN(n) ? null : n);
@@ -588,11 +672,47 @@
     });
   }
 
-  /* 채점 방식 단추 글 — 홈 위 막대 · 홈 메뉴 (이 PC 의 채점 서버를 알게 되거나 설정을 닫은 뒤) */
+  function homeFocusTo(i, quiet) {
+    var list = $$('#screen-home .hm');
+    if (!list.length) return;
+    i = (i + list.length) % list.length;
+    if (i === homeFocus && list[i].classList.contains('on')) return;
+    homeFocus = i;
+    list.forEach(function (b, k) { b.classList.toggle('on', k === i); });
+    FX.play('tick');
+  }
+  function homeCompany(id) {
+    if (!window.SEASONS || id === window.SEASONS.current().id) return;
+    var P2 = prog();
+    P2.company = id;
+    saveProg(P2);
+    window.SEASONS.use(id);
+    FX.play('flip');
+    home();
+  }
+  function homeStep(d) {
+    if (!window.SEASONS) return;
+    var list = window.SEASONS.list(), i = list.map(function (b) { return b.id; }).indexOf(window.SEASONS.current().id);
+    homeCompany(list[(i + d + list.length) % list.length].id);
+  }
+  // 홈에서 누른 키 — 전역 키에서 부른다. 처리했으면 true
+  function homeKey(e) {
+    if (e.key === 'ArrowDown') { homeFocusTo(homeFocus + 1); return true; }
+    if (e.key === 'ArrowUp') { homeFocusTo(homeFocus - 1); return true; }
+    if (e.key === 'ArrowRight') { homeStep(1); return true; }
+    if (e.key === 'ArrowLeft') { homeStep(-1); return true; }
+    if (e.key === 'Enter') {
+      var b = $$('#screen-home .hm')[homeFocus];
+      if (b) b.click(); else newSeason();
+      return true;
+    }
+    return false;
+  }
+
+  /* 채점 방식 단추 글 — 홈 메뉴 (이 PC 의 채점 서버를 알게 되거나 설정을 닫은 뒤) */
   function gradeLabels() {
     if (!window.AIGRADE) return;
-    var top = $('#screen-home .top-b [data-act="grade"]'), sub = $('#screen-home .menu [data-act="grade"] .gr-sub');
-    if (top) top.textContent = window.AIGRADE.label();
+    var sub = $('#screen-home .h-menu [data-act="grade"] .gr-sub');
     if (sub) sub.textContent = window.AIGRADE.sub();
   }
 
@@ -2085,12 +2205,13 @@
     var overlay = $('.overlay');
     var playing = !$('#screen-play').hidden;
     if (e.key === 'Escape' && playing && !overlay && !$('.slate')) { e.preventDefault(); openPause(); return; }
+    if (!playing && !overlay && !typing(e) && !e.ctrlKey && !e.metaKey && !e.altKey && !$('#screen-home').hidden && !$('.boot')) {
+      if (homeKey(e)) { e.preventDefault(); return; }
+    }
     if (e.key === 'Enter' && !e.ctrlKey && !e.metaKey && !overlay && !$('.slate') && !typing(e)) {
       if (playing) {
         var nb = $('#task [data-act="next"]') || $('#task [data-act="again"]');
         if (nb) { e.preventDefault(); nb.click(); }
-      } else if (!$('#screen-home').hidden) {
-        e.preventDefault(); newSeason();
       }
     }
   });

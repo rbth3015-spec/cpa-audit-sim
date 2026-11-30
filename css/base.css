@@ -1,50 +1,53 @@
 /* ============================================================
    감사 시즌 2026 — 공통 (base.css)
-   두 층: 영화 층(어두운 방 · 스탠드 호박색)과 서류 층(종이 · 활자 · 붉은 색연필).
-   강조색은 층마다 하나. 글꼴은 두 벌(나눔명조 · 프리텐다드).
+   야근하는 감사실: 청록빛 밤 · 장부 녹색 종이 · 형광펜.
+   표시 색은 뜻이 하나씩 — 형광펜 노랑 = 지금 고른 것 · 단서, 붉은 색연필 = 예외 · 틀림,
+   초록 틱 = 확인 · 완료, 스탠드 주황 = 영화 층 라벨. 글꼴은 함렛(제목) · 나눔명조(문서) · 프리텐다드(나머지).
    ============================================================ */
 :root {
   --sans: "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", "Malgun Gothic", system-ui, sans-serif;
   --serif: "Nanum Myeongjo", "Apple SD Gothic Neo", Batang, serif;
-  --display: var(--serif);   /* 제목 · 등급 글자 */
+  --display: "Hahmlet", "Nanum Myeongjo", Batang, serif;   /* 제목 · 등급 글자 */
   --mono: var(--sans);       /* 예전 고정폭 자리. 숫자는 body 의 tabular-nums 로 줄을 맞춘다 */
 
   /* 고정 색 — 테마와 무관. 영화 층 · 늘 종이인 곳(조서철 · 카드) */
-  --room: #0d0f12; --room-2: #15181c; --bar: #060607;
-  --film-ink: #f2efe8; --film-dim: #8e8c88; --amber: #e6b46a;
-  --paper: #fbfaf6; --print: #1c1b19; --print-2: #4a4843; --pencil: #6b6a66; --rule-k: #d9d6cd;
-  --pen: #a3211b; --pen-light: #f08a78; --seal: #b8231b;
+  --room: #08171b; --room-2: #0f252b; --bar: #041013;
+  --film-ink: #edf4f0; --film-dim: #8fa8a8; --amber: #ffb24a;
+  --hi: #ffe24d; --hi-ink: #161a08;          /* 형광펜 */
+  --paper: #f4f8f1; --print: #14201b; --print-2: #3d4c45; --pencil: #5f6f67; --rule-k: #cad9c6;
+  --pen: #c3302a; --pen-light: #ff8f7c; --seal: #c0392b;
+  --tick: #24804f;
   --photo: grayscale(1);     /* 사진 처리 — 컬러 원본이 다 들어오면 바꾼다 */
 
-  /* 테마 색 — 서류 층 */
-  --desk: var(--room); --bg: #f3f2ee; --panel: #fbfaf6; --panel-2: #efede6; --sunk: #e6e3db;
-  --ink: #1c1b19; --ink-2: #4a4843; --dim: #6b6a66;
-  --line: #d9d6cd; --strong: #1c1b19; --rule: #b9b5aa;
-  --red: #c42a22; --red-2: #a3211b; --red-soft: #f5dcd8; --on-red: #fbfaf6;
-  --warn: #8a5a00; --warn-soft: #f3e8cf; --good: #2f5d43; --good-soft: #e1ece3;
+  /* 테마 색 — 서류 층 (장부 녹색 종이) */
+  --desk: var(--room); --bg: #e8efe4; --panel: #f4f8f1; --panel-2: #e5eee1; --sunk: #d9e4d4;
+  --ink: #14201b; --ink-2: #3d4c45; --dim: #5f6f67;
+  --line: #cad9c6; --strong: #14201b; --rule: #a8bda4;
+  --red: #c3302a; --red-2: #a3231c; --red-soft: #f8ddd8; --on-red: #f4f8f1;
+  --warn: #8a5a00; --warn-soft: #f4e8c8; --good: #24804f; --good-soft: #d9eedf;
   --night: var(--room); --night-2: var(--room-2); --paper-ink: var(--film-ink);
-  --shadow: 0 1px 0 rgba(0, 0, 0, .35), 0 22px 56px rgba(0, 0, 0, .45);
+  --shadow: 0 1px 0 rgba(0, 0, 0, .35), 0 22px 56px rgba(0, 10, 12, .5);
   --ease: cubic-bezier(.2, .9, .25, 1);
   --chrome: var(--bar); --on-chrome: var(--film-ink);   /* 늘 어두운 막대 (미니게임 막대 · 창 머리) — 다크 모드에서도 그대로 */
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --desk: var(--bar); --bg: #121315; --panel: #17181b; --panel-2: #1e2023; --sunk: #0c0d0f;
-    --ink: #ece9e2; --ink-2: #cfcbc2; --dim: #9c988f;
-    --line: #34332f; --strong: #8c887f; --rule: #2a2a27;
-    --red: #ef5a45; --red-2: #f39484; --red-soft: #2d1210; --on-red: #121315;
-    --warn: #e0a33c; --warn-soft: #2a1f0c; --good: #8fb497; --good-soft: #16261c;
+    --desk: var(--bar); --bg: #0b1a1b; --panel: #10221f; --panel-2: #162b27; --sunk: #071312;
+    --ink: #e3eee7; --ink-2: #c1d2c8; --dim: #8ea398;
+    --line: #24403a; --strong: #7d978b; --rule: #1b322d;
+    --red: #f0604c; --red-2: #f6978a; --red-soft: #2e1411; --on-red: #0b1a1b;
+    --warn: #e3a83e; --warn-soft: #2a1f0c; --good: #74c495; --good-soft: #10291c;
     --shadow: 0 1px 0 var(--strong), 0 18px 48px rgba(0, 0, 0, .55);
     color-scheme: dark;
   }
 }
 :root[data-theme="dark"] {
-  --desk: var(--bar); --bg: #121315; --panel: #17181b; --panel-2: #1e2023; --sunk: #0c0d0f;
-  --ink: #ece9e2; --ink-2: #cfcbc2; --dim: #9c988f;
-  --line: #34332f; --strong: #8c887f; --rule: #2a2a27;
-  --red: #ef5a45; --red-2: #f39484; --red-soft: #2d1210; --on-red: #121315;
-  --warn: #e0a33c; --warn-soft: #2a1f0c; --good: #8fb497; --good-soft: #16261c;
+  --desk: var(--bar); --bg: #0b1a1b; --panel: #10221f; --panel-2: #162b27; --sunk: #071312;
+  --ink: #e3eee7; --ink-2: #c1d2c8; --dim: #8ea398;
+  --line: #24403a; --strong: #7d978b; --rule: #1b322d;
+  --red: #f0604c; --red-2: #f6978a; --red-soft: #2e1411; --on-red: #0b1a1b;
+  --warn: #e3a83e; --warn-soft: #2a1f0c; --good: #74c495; --good-soft: #10291c;
   --shadow: 0 1px 0 var(--strong), 0 18px 48px rgba(0, 0, 0, .55);
   color-scheme: dark;
 }
