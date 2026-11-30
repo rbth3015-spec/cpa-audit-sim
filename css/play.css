@@ -1,7 +1,7 @@
 /* ============================================================
    플레이 화면 (play.css) — HUD · 조서 시트 · 문항 형식 · 채점 · 정산 · 업무 요청
    ============================================================ */
-.shell { max-width: 1480px; margin: 0 auto; padding: 0 22px 28px; }
+.shell { max-width: 1500px; margin: 0 auto; padding: 0 20px 28px; }
 
 /* ── HUD ─────────────────────────────────────────────── */
 .hud {
@@ -60,12 +60,31 @@
   animation: pop .4s both;
 }
 
-/* ── 시트 ────────────────────────────────────────────── */
-.sheet {
-  margin-top: 16px; display: grid; grid-template-columns: 50px minmax(0, 1fr);
-  background: var(--panel); border: 0; box-shadow: var(--shadow);
+/* ── 판 — 진행 띠 · 왼쪽 책상(장면 사진 · 회사 자료) · 오른쪽 조서 한 장 ──────
+   책상은 늘 어두운 영화 층, 조서는 장부 녹색 종이. 책상은 스크롤해도 따라온다 */
+.track-bar {
+  display: flex; align-items: center; gap: 14px; margin-top: 10px; padding: 8px 14px;
+  background: rgba(4, 16, 19, .7); border: 1px solid rgba(237, 244, 240, .07); border-radius: 6px; color: var(--film-ink);
 }
-/* 장면 넘김 — 끝낸 종이가 왼쪽 링을 축으로 넘어간다. 장면 도입 막(z 90)보다 잠깐 위로 올라온다 */
+.tb-k { font: 700 12px/1 var(--sans); color: var(--amber); flex: none; }
+.tb-l { display: flex; align-items: center; gap: 4px; flex: 1; min-width: 0; overflow: hidden; }
+.track-bar .tab {
+  position: relative; flex: 1 1 0; max-width: 64px; min-width: 30px; height: 26px; display: grid; place-items: center;
+  font: 700 12px/1 var(--sans); color: rgba(237, 244, 240, .4); border-radius: 4px; background: rgba(237, 244, 240, .05);
+}
+.track-bar .tab.done { color: var(--film-ink); background: rgba(237, 244, 240, .1); }
+.track-bar .tab.on { color: var(--on-sel); background: var(--sel); font-weight: 800; }
+.track-bar .tab .mk { position: absolute; right: 3px; top: 2px; font: 800 9px/1 var(--sans); }
+.mk.a { color: #74c495; } .mk.b { color: var(--amber); } .mk.c { color: var(--pen-light); }
+.track-bar .tab.on .mk { color: var(--on-sel); }
+.dia { width: 9px; height: 9px; flex: none; transform: rotate(45deg); border: 1px solid rgba(237, 244, 240, .35); margin: 0 3px; background: transparent; }
+.dia.done { background: var(--film-ink); border-color: var(--film-ink); }
+.dia.skip { border-style: dashed; opacity: .5; }
+.dia.on { background: var(--sel); border-color: var(--sel); }
+.track-bar .foot { flex: none; font: 600 12px/1 var(--sans); color: var(--film-dim); }
+
+.sheet { margin-top: 12px; }
+/* 장면 넘김 — 끝낸 조서가 왼쪽을 축으로 넘어간다. 장면 도입 막(z 90)보다 잠깐 위로 올라온다 */
 .sheet.turn {
   position: relative; z-index: 93; pointer-events: none; transform-origin: 0 50%;
   animation: pageTurn .62s cubic-bezier(.5, .05, .75, .35) both;
@@ -78,67 +97,77 @@
 /* 새 장면이 드러날 때 — 막이 걷히는 동안 칸이 차례로 올라온다 */
 .sheet.enter .banner { animation: rise .5s .1s var(--ease) both; }
 .sheet.enter .case { animation: rise .5s .2s var(--ease) both; }
-.sheet.enter .task { animation: rise .5s .28s var(--ease) both; }
-.sheet.enter .rail .tab.on { animation: tabOn .7s .45s both; }
+.sheet.enter .paper { animation: rise .5s .28s var(--ease) both; }
+.sheet.enter .track-bar .tab.on { animation: tabOn .7s .45s both; }
 @keyframes tabOn { from { box-shadow: 0 0 0 0 rgba(255, 226, 77, .7); } to { box-shadow: 0 0 0 10px rgba(255, 226, 77, 0); } }
 @media (prefers-reduced-motion: reduce) {
   .sheet.turn { animation: none; opacity: 0; }
-  .sheet.enter .banner, .sheet.enter .case, .sheet.enter .task { animation: none; }
+  .sheet.enter .banner, .sheet.enter .case, .sheet.enter .paper { animation: none; }
 }
-.rail { background: var(--panel-2); border-right: 1px solid var(--line); padding-top: 10px; display: flex; flex-direction: column; align-items: center; }
-.rail .hole { width: 13px; height: 13px; border-radius: 50%; border: 1px solid var(--rule); background: var(--desk); margin: 4px 0 14px; }
-.tab { width: 100%; text-align: center; font: 600 12px/1 var(--sans); color: var(--dim); padding: 10px 0; border-top: 1px solid var(--line); position: relative; }
-.tab.done { color: var(--ink); }
-.tab.on { background: var(--sel); color: var(--on-sel); font-weight: 800; }
-.tab .mk { position: absolute; right: 4px; top: 3px; font: 700 10px/1 var(--sans); }
-.mk.a { color: var(--good); } .mk.b { color: var(--warn); } .mk.c { color: var(--red-2); }
-.dia { width: 10px; height: 10px; transform: rotate(45deg); border: 1px solid var(--rule); margin: 5px auto; background: var(--panel); }
-.dia.done { background: var(--ink); border-color: var(--ink); }
-.dia.skip { background: transparent; border-style: dashed; }
-.dia.on { background: var(--sel); border-color: var(--ink); }
-.rail .foot { margin-top: auto; padding: 14px 0; writing-mode: vertical-rl; font: 600 11px/1 var(--sans); color: var(--dim); }
 
-.paper { min-width: 0; }
-.banner {
-  position: relative; min-height: 118px; display: flex; align-items: flex-end; justify-content: space-between; gap: 24px;
-  padding: 16px 24px 16px; color: var(--film-ink); background: var(--night) center 42%/cover no-repeat; overflow: hidden;
+.body { display: grid; grid-template-columns: minmax(0, 43fr) minmax(0, 57fr); gap: 16px; align-items: start; }
+.body.wide { grid-template-columns: minmax(0, 1fr); }
+.body.wide .desk { display: none; }
+
+/* 왼쪽 책상 */
+.desk {
+  position: sticky; top: 72px; max-height: calc(100vh - 86px); overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(237, 244, 240, .2) transparent;
+  border-radius: 8px; background: var(--room-2); color: var(--film-ink); box-shadow: 0 16px 40px rgba(0, 0, 0, .35);
 }
-.banner::before { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(4, 16, 19, .94) 0%, rgba(4, 16, 19, .72) 46%, rgba(4, 16, 19, .25) 100%); }
+/* 장면 사진 — 영화 한 컷. 위 일자, 아래 장면 이름 · 대사 */
+.banner {
+  position: relative; min-height: 200px; display: flex; flex-direction: column; justify-content: flex-end;
+  padding: 16px 20px 16px; color: var(--film-ink); background: var(--night) center 40%/cover no-repeat; overflow: hidden;
+}
+.banner::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(4, 16, 19, .35) 0%, rgba(4, 16, 19, .1) 35%, rgba(15, 37, 43, .96) 100%); }
 .banner > * { position: relative; z-index: 1; }
-.banner.slim { min-height: 64px; padding-top: 10px; padding-bottom: 10px; }
-.banner.slim h1 { font-size: 22px; margin-top: 4px; }
-.banner.slim .b-quote { display: none; }
+.b-day { position: absolute; top: 12px; right: 16px; font: 700 12.5px/1 var(--sans); color: var(--amber); text-shadow: 0 1px 6px rgba(0, 0, 0, .6); }
 .b-main { min-width: 0; }
 .b-no { font: 700 12.5px/1 var(--sans); color: var(--amber); }
-.banner h1 { margin: 7px 0 0; font: 800 32px/1.05 var(--display); letter-spacing: -.025em; }
-.b-quote { margin: 9px 0 0; font: 400 16px/1.45 var(--serif); color: rgba(242, 239, 232, .9); max-width: 720px; }
-.b-quote cite { font: 500 12px/1 var(--sans); font-style: normal; color: rgba(242, 239, 232, .6); margin-left: 8px; }
-.b-meta { display: flex; margin: 0; flex: none; }
-.b-meta div { padding: 0 16px; border-left: 1px solid rgba(237, 244, 240, .2); }
-.b-meta dt { font: 600 12px/1.2 var(--sans); color: var(--film-dim); }
-.b-meta dd { margin: 5px 0 0; font: 700 14px/1.2 var(--sans); white-space: nowrap; }
-.b-meta dd.seat { display: inline-block; background: var(--sel); color: var(--on-sel); padding: 4px 8px; border-radius: var(--r); font-weight: 800; }
+.banner h1 { margin: 6px 0 0; font: 900 30px/1.05 var(--display); letter-spacing: -.03em; }
+.banner h1 small { display: inline-block; margin-left: 10px; font: 600 13px/1 var(--sans); color: var(--film-dim); vertical-align: 4px; }
+.b-quote { margin: 10px 0 0; font: 400 16px/1.5 var(--serif); color: rgba(237, 244, 240, .92); }
+.b-quote cite { display: block; margin-top: 4px; font: 500 12px/1 var(--sans); font-style: normal; color: var(--film-dim); }
+.banner.slim { min-height: 0; }
 
-.body { display: grid; grid-template-columns: minmax(0, 42fr) minmax(0, 58fr); min-height: calc(100vh - 230px); }
-.body.wide { grid-template-columns: minmax(0, 1fr); }
-.body.wide .case { display: none; }
-
-/* ── 상황 (왼쪽) ─────────────────────────────────────── */
-.case { border-right: 1px solid var(--line); padding: 20px 24px 26px; background: var(--panel); min-width: 0; }
-.who { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto; gap: 14px; align-items: center; margin-bottom: 4px; }
-.who img, .who .av { width: 56px; height: 56px; object-fit: cover; filter: var(--photo); border-radius: 50%; }
-.who .who-av { display: block; width: 56px; height: 56px; }
-.who .av.ph { font-size: 24px; filter: none; }
+/* 책상 위 — 나의 시점 · 지금 말하는 사람 · 회사 자료 */
+.case { padding: 14px 18px 20px; min-width: 0; }
+.desk .pov-bar { margin: 0 0 14px; padding: 6px 8px 6px 6px; background: rgba(237, 244, 240, .06); border-left: 0; border-radius: 22px; }
+.desk .pov-bar .pv-t > b, .desk .pov-bar .mr b, .desk .pov-bar .mr s { color: var(--film-ink); }
+.desk .pov-bar .pv-t > span { color: var(--film-dim); }
+.desk .pov-bar .rank { color: var(--film-ink); }
+.desk .pov-bar .pv-tag { border-radius: 12px; }
+.who { display: grid; grid-template-columns: 52px minmax(0, 1fr) auto; gap: 12px; align-items: start; margin-bottom: 4px; }
+.who img, .who .av { width: 52px; height: 52px; object-fit: cover; filter: var(--photo); border-radius: 50%; }
+.who .who-av { display: block; width: 52px; height: 52px; }
+.who .av.ph { font-size: 22px; filter: none; }
 .who.sm { grid-template-columns: 44px minmax(0, 1fr); }
 .who.sm .av { width: 44px; height: 44px; }
 .who.sm .av.ph { font-size: 19px; }
-.who .nm { font: 700 14px/1.2 var(--sans); }
-.who .nm span { font: 400 12px/1 var(--serif); color: var(--dim); margin-left: 6px; }
-.who .say { margin-top: 5px; font: 400 17px/1.5 var(--serif); color: var(--ink); position: relative; }
+.who .nm { font: 700 14px/1.2 var(--sans); padding-top: 3px; }
+.who .nm span { font: 500 12px/1 var(--sans); color: var(--dim); margin-left: 6px; }
+.who .say { margin-top: 6px; font: 400 17px/1.5 var(--serif); color: var(--ink); position: relative; }
+.desk .who .nm { color: var(--film-ink); }
+.desk .who .nm span { color: var(--film-dim); }
+.desk .who .say { display: inline-block; padding: 9px 13px; border-radius: 4px 14px 14px 14px; background: #1c3a41; color: var(--film-ink); font-size: 16px; }
 .who .say.pop { animation: rise .35s both; }
 .note { margin: 12px 0 0; padding: 8px 12px; border-radius: 0 var(--r) var(--r) 0; background: var(--warn-soft); border-left: 3px solid var(--warn); font: 600 13px/1.45 var(--sans); color: var(--ink); }
+.desk .note { background: rgba(255, 178, 74, .12); border-left-color: var(--amber); color: var(--film-ink); }
 
-.text { margin: 0; font: 400 16px/1.95 var(--serif); color: var(--ink-2); text-wrap: pretty; }
+/* 회사가 내준 서류 한 장 — 흰 복사지, 오른쪽 위 도장 */
+.pbc {
+  position: relative; margin-top: 16px; padding: 16px 18px 18px; border-radius: 3px;
+  background: var(--copy); color: var(--ink); box-shadow: 0 1px 0 rgba(0, 0, 0, .25), 0 14px 30px rgba(0, 0, 0, .3);
+}
+.pbc-h { display: flex; align-items: baseline; gap: 12px; padding-bottom: 9px; margin-bottom: 12px; border-bottom: 1px solid var(--line); font: 700 12.5px/1 var(--sans); color: var(--dim); }
+.pbc-n { color: var(--ink); }
+.pbc-n b { color: var(--ink); font-weight: 800; }
+.pbc-st {
+  position: absolute; right: 14px; top: 10px; font: 800 11px/1 var(--sans); font-style: normal; color: var(--ink-2);
+  padding: 6px 8px; border: 2px solid currentColor; border-radius: 4px; transform: rotate(6deg); opacity: .55;
+}
+
+.text { margin: 0; font: 400 16px/1.9 var(--serif); color: var(--ink-2); text-wrap: pretty; }
 mark.clue {
   background: transparent; color: inherit; cursor: pointer; padding: 0 1px;
   border-bottom: 2px dashed var(--clue); -webkit-box-decoration-break: clone; box-decoration-break: clone;
@@ -153,8 +182,8 @@ mark.clue.pulse { animation: cluePulse 1.2s ease-out 2; }
 
 .exh { margin-top: 16px; }
 .ex-t { display: flex; justify-content: space-between; font: 700 12px/1 var(--sans); color: var(--dim); margin-bottom: 6px; }
-table.kv, table.tb { width: 100%; border-collapse: collapse; background: var(--panel-2); }
-table.kv th, table.kv td, table.tb th, table.tb td { padding: 7px 12px; border-top: 1px solid var(--line); font-size: 14px; vertical-align: top; }
+table.kv, table.tb { width: 100%; border-collapse: collapse; }
+table.kv th, table.kv td, table.tb th, table.tb td { padding: 7px 10px; border-top: 1px solid var(--line); font-size: 14px; vertical-align: top; }
 table.kv th { font: 400 14px/1.4 var(--serif); color: var(--ink-2); text-align: left; }
 table.kv td { font: 600 14px/1.4 var(--sans); text-align: right; }
 table.tb thead th { font: 600 12px/1.2 var(--sans); color: var(--dim); text-align: left; border-top: 0; padding-top: 9px; }
@@ -167,17 +196,33 @@ table.tb tr.sum td { font-weight: 800; color: var(--ink); border-top: 1px solid 
 :root[data-theme="dark"] .memo { background: #2a2416; border-color: #4a3f22; color: #efe6cc; }
 @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .memo { background: #2a2416; border-color: #4a3f22; color: #efe6cc; } :root:not([data-theme="light"]) .memo-h { color: #d9c28a; } }
 
-/* ── 문항 (오른쪽) ───────────────────────────────────── */
-.task { padding: 18px 26px 26px; background: var(--panel); min-width: 0; position: relative; }
-.parts { display: flex; align-items: center; gap: 6px; margin-bottom: 14px; }
-.pt { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 11px; border: 1px solid var(--line); border-radius: 16px; color: var(--dim); font: 600 13px/1 var(--sans); }
-.pt .pt-n { font: 700 14px/1 var(--sans); }
-.pt.on { border-color: var(--ink); background: var(--ink); color: var(--bg); }
-.pt.done { border-color: var(--strong); color: var(--ink); }
-.pt .gr { font: 800 13px/1 var(--display); margin-left: 2px; }
+/* ── 오른쪽 — 감사조서 한 장 ─────────────────────────────
+   머리줄(법인 · 회사 · 조서번호 · 기준일 · 작성 · 검토) → 시트 탭 → 문항. 왼쪽 여백에 장부 겹줄 */
+.paper { position: relative; min-width: 0; border-radius: 4px; background: var(--panel); box-shadow: var(--shadow); }
+.paper::before { content: ""; position: absolute; top: 0; bottom: 0; left: 30px; width: 3px; border-left: 1px solid var(--rule); border-right: 1px solid var(--rule); pointer-events: none; opacity: .7; }
+.task { padding: 0 26px 26px 50px; min-width: 0; position: relative; }
+#task, #after .res, #mine { scroll-margin-top: 84px; }   /* 화면을 끌어올 때 위 막대(HUD)에 가리지 않게 */
+.jx-h { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 18px; align-items: end; margin: 0 -26px 0 -50px; padding: 16px 26px 14px 50px; border-bottom: 2px solid var(--ink); }
+.jx-c { display: grid; gap: 4px; min-width: 0; }
+.jx-c span { font: 500 12px/1.35 var(--sans); color: var(--dim); }
+.jx-c b { font: 900 22px/1.1 var(--display); letter-spacing: -.02em; }
+.jx-ref { display: grid; grid-template-columns: repeat(4, auto); margin: 0; border: 1px solid var(--rule); border-radius: 3px; }
+.jx-ref div { padding: 6px 12px 7px; border-left: 1px solid var(--rule); min-width: 70px; }
+.jx-ref div:first-child { border-left: 0; }
+.jx-ref dt { font: 600 11px/1 var(--sans); color: var(--dim); }
+.jx-ref dd { margin: 5px 0 0; font: 800 13.5px/1.1 var(--sans); white-space: nowrap; }
+.jx-ref dd small { display: block; margin-top: 3px; font: 500 11px/1 var(--sans); color: var(--dim); }
+.jx-rv .box { display: inline-block; width: 15px; height: 15px; border: 1.5px solid var(--rule); border-radius: 2px; vertical-align: -2px; }
+.jx-rv .ok { color: var(--good); }
+/* 시트 탭 — 조서 아래 붙은 색인처럼 */
+.parts { display: flex; align-items: flex-end; gap: 4px; margin: 0 0 16px; padding-top: 10px; border-bottom: 1px solid var(--line); }
+.pt { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px; margin-bottom: -1px; border: 1px solid var(--line); border-radius: 5px 5px 0 0; background: var(--panel-2); color: var(--dim); font: 600 13px/1 var(--sans); }
+.pt .pt-n { font: 800 12.5px/1 var(--sans); }
+.pt.on { background: var(--panel); color: var(--ink); border-color: var(--line); border-bottom-color: var(--panel); box-shadow: inset 0 3px 0 var(--sel); }
+.pt.done { color: var(--ink); }
+.pt .gr { font: 900 14px/1 var(--display); margin-left: 2px; }
 .gr.S, .gr.A { color: var(--good); } .gr.B, .gr.C { color: var(--warn); } .gr.D { color: var(--red-2); }
-.pt.on .gr { color: inherit; }
-.parts .meta { margin-left: auto; font: 500 12px/1.3 var(--sans); color: var(--dim); text-align: right; }
+.parts .meta { margin-left: auto; align-self: center; font: 500 12px/1.3 var(--sans); color: var(--dim); text-align: right; }
 
 .tip {
   display: flex; align-items: center; gap: 10px; margin: -4px 0 12px; padding: 8px 12px; border-radius: var(--r);
@@ -307,31 +352,43 @@ table.sort tr.sel td.it { box-shadow: inset 4px 0 0 var(--sel); padding-left: 10
 table.sort .why { display: block; margin-top: 4px; font: 500 13px/1.45 var(--sans); color: var(--dim); }
 
 /* ── 채점 ────────────────────────────────────────────── */
-.res { display: grid; grid-template-columns: 140px minmax(0, 1fr); border: 1px solid var(--line); border-radius: var(--r); background: var(--panel); margin-top: 18px; overflow: hidden; animation: slide .35s var(--ease) both; }
-.score { display: flex; flex-direction: column; justify-content: center; align-items: center; padding: 16px 10px; border-right: 1px solid var(--line); background: var(--panel-2); }
+.res { margin-top: 20px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); overflow: hidden; animation: slide .35s var(--ease) both; }
+/* 검토 머리 — 검토자 얼굴 · 한마디 · 등급 도장 */
+.rv-head { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 14px; align-items: center; padding: 14px 16px; background: var(--panel-2); border-bottom: 1px solid var(--line); }
+.rv-head .pen-av { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; filter: var(--photo); }
+.rv-head .pen-av.ph { font-size: 22px; }
+.pen { display: grid; gap: 6px; min-width: 0; animation: rise .4s .15s both; }
+.pen b { font: 700 13px/1 var(--sans); color: var(--dim); }
+.pen b em { font-style: normal; font-weight: 500; margin-left: 6px; }
+.pen span { font: 700 18px/1.45 var(--serif); color: var(--ink); }
+.score { display: grid; justify-items: center; gap: 4px; }
 /* 등급 — 동그라미 도장 */
-.score .gl { display: grid; place-items: center; width: 74px; height: 74px; border: 3px solid currentColor; border-radius: 50%; font: 900 42px/1 var(--display); transform: rotate(-8deg); animation: pop .45s .05s both; }
-.score b { font: 700 15px/1.4 var(--sans); margin-top: 8px; color: var(--ink); }
-.score .wd { font: 800 12px/1 var(--sans); margin-top: 3px; }
+.score .gl { display: grid; place-items: center; width: 70px; height: 70px; border: 3px solid currentColor; border-radius: 50%; font: 900 40px/1 var(--display); transform: rotate(-8deg); animation: pop .45s .05s both; }
+.score b { font: 700 13px/1.2 var(--sans); color: var(--ink); }
+.score .wd { font: 800 12px/1 var(--sans); }
 .score.S, .score.A { color: var(--good); }
 .score.B, .score.C { color: var(--warn); }
 .score.D { color: var(--red); }
+/* 집계표 — 논점 · 득점, 맨 아래 계에 이중 밑줄 */
 .checks { width: 100%; border-collapse: collapse; }
-.checks td, .checks th { padding: 8px 12px; border-top: 1px solid var(--line); vertical-align: top; text-align: left; }
-.checks tr:first-child td, .checks tr:first-child th { border-top: 0; }
-.checks .m { width: 28px; font: 800 15px/1.4 var(--sans); }
+.checks td, .checks th { padding: 8px 14px; border-top: 1px solid var(--line); vertical-align: top; text-align: left; }
+.checks thead td, .checks thead th { border-top: 0; padding-top: 10px; padding-bottom: 6px; font: 700 12px/1 var(--sans); color: var(--dim); }
+.checks .m { width: 30px; font: 800 15px/1.4 var(--sans); }
 .checks th { font: 400 15px/1.45 var(--serif); }
 .checks th small { display: block; font: 500 13px/1.5 var(--sans); color: var(--dim); margin-top: 3px; }
 /* 부분 점수를 준 이유 — 용어를 바꿔 쓰라는 신호라 조금 더 눈에 띄게 */
 .checks th small.tier { color: #8a5a00; font-weight: 600; }
 .checks th small.cite { color: var(--dim); font-weight: 500; }
 .checks th small.cite a, .checks tr.note th a { font-family: var(--sans); color: inherit; text-decoration: underline; text-underline-offset: 2px; }
-.checks .p { width: 84px; text-align: right; font: 700 13px/1.5 var(--sans); white-space: nowrap; }
+.checks .p { width: 90px; text-align: right; font: 700 13.5px/1.5 var(--sans); white-space: nowrap; }
 .checks tr.ok .m, .checks tr.ok .p { color: var(--good); }
 .checks tr.half .m, .checks tr.half .p { color: var(--warn); }
 .checks tr.no .m, .checks tr.no .p { color: var(--red-2); }
+.checks tr.st th { font: 500 14px/1.45 var(--sans); color: var(--ink-2); }
 .checks tr.note th { color: var(--dim); font: 600 13px/1.45 var(--sans); }
 .checks tr.note .m { color: var(--dim); }
+.checks tfoot th, .checks tfoot td { border-top: 1px solid var(--ink); font: 800 15px/1.4 var(--sans); color: var(--ink); }
+.checks tfoot .p { text-decoration: underline double; text-underline-offset: 4px; }
 
 /* 채점 연출 — 붉은 펜이 논점을 한 줄씩 체크하고, 점수가 올라간 뒤 등급 도장이 찍힌다 */
 .res.grading .checks tr { animation: rowIn .26s calc(var(--i, 0) * 120ms + 120ms) var(--ease) both; }
@@ -341,7 +398,7 @@ table.sort .why { display: block; margin-top: 4px; font: 500 13px/1.45 var(--san
 .res.grading .score .gl { animation: gradeStamp .5s var(--t, .8s) cubic-bezier(.2, 1.5, .4, 1) both; }
 .res.grading .score .wd { animation: rise .3s calc(var(--t, .8s) + .25s) both; }
 @keyframes gradeStamp { from { opacity: 0; transform: scale(2.4) rotate(-12deg); } 60% { opacity: 1; transform: scale(.9) rotate(2deg); } to { transform: none; } }
-.res.grading .score { position: relative; overflow: hidden; }
+.res.grading .score { position: relative; }
 .res.grading .score::after {
   content: ""; position: absolute; left: 50%; top: 42%; width: 10px; height: 10px; margin: -5px; border-radius: 50%;
   background: currentColor; opacity: 0; pointer-events: none; animation: gradeInk .7s var(--t, .8s) ease-out forwards;
@@ -380,10 +437,6 @@ body.hurry::after {
 .hl-ok { border-bottom: 2px solid var(--good); }
 .hl-half { border-bottom: 2px solid var(--warn); }
 .hl-no { background: var(--red-soft); border-bottom: 2px solid var(--red); }
-.pen { margin-top: 12px; font: 700 17px/1.5 var(--serif); color: var(--ink); animation: ink .7s .15s both; display: flex; align-items: center; gap: 0; }
-.pen .pen-av { width: 32px; height: 32px; object-fit: cover; filter: var(--photo); border-radius: 50%; margin-right: 10px; flex: none; }
-.pen .pen-av.ph { font-size: 14px; }
-.pen b { font: 700 12px/1 var(--sans); color: var(--dim); margin-right: 10px; }
 .mine { margin-top: 10px; border: 1px dashed var(--rule); border-radius: var(--r); padding: 10px 14px; background: var(--panel); animation: rise .25s both; }
 .mine p { margin: 5px 0 0; font: 400 16px/1.8 var(--serif); white-space: pre-wrap; }
 .mine .pickline { font: 700 14px/1.4 var(--sans); }
@@ -398,7 +451,7 @@ body.hurry::after {
 .w-top .gl.B, .w-top .gl.C { color: var(--warn); }
 .w-top h2 { margin: 0; font: 800 26px/1.1 var(--display); letter-spacing: -.02em; }
 .w-top p { margin: 7px 0 0; font: 500 13px/1.4 var(--sans); color: var(--dim); }
-.w-top .stamp { margin-left: auto; }
+.w-top .stamp { margin-left: auto; border-color: var(--ink); color: var(--ink); opacity: .75; }   /* 편철 도장 — 빨강은 틀림에만 */
 .deltas { list-style: none; padding: 0; margin: 16px 0 0; display: grid; grid-template-columns: repeat(4, 1fr); border: 1px solid var(--line); border-radius: var(--r); background: var(--panel-2); }
 .deltas li { padding: 11px 14px; border-left: 1px solid var(--line); }
 .deltas li:first-child { border-left: 0; }
