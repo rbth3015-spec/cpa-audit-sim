@@ -1895,80 +1895,115 @@
                story: S.story, bond: S.bond };
     saveProg(P);
 
-    var areas = {};
-    papers.forEach(function (x) {
-      var k = x.kind === 'side' ? (x.tag || x.area) : x.title;
-      areas[k] = areas[k] || { s: 0, n: 0 };
-      areas[k].s += x.pct; areas[k].n++;
-    });
-    var bars = Object.keys(areas).map(function (k) { return { k: k, p: Math.round(areas[k].s / areas[k].n) }; })
-      .sort(function (x, y) { return x.p - y.p; }).slice(0, 8);
-
     var dec = S.decision;
     // 진실을 잡아내고(발견 · 수정) 감리에서 지적이 없으면 — 세상이 컬러로 돌아온다
     var happy = a.tone === 'ok' && E.rows.some(function (r) { return r.state === 'found' || r.state === 'fixed'; });
     endHappy = happy;
     var bg = window.ART.sceneSrc(happy ? 'dawn' : a.tone === 'bad' ? 'fss' : 'review');
+    var C = window.COMPANY, coId = window.SEASONS ? window.SEASONS.current().id : '-';
+    var stTone = a.tone === 'ok' ? 'good' : a.tone === 'warn' ? 'warn' : 'bad';
+    // 경력 — 이번 시즌을 넣기 전과 뒤 (기록을 읽기만 한다)
+    var books = window.SEASONS ? window.SEASONS.list() : [];
+    if (!books.length) books = [{ name: C.name }];
+    var hist = history.history, carWas = career(bestByCo(hist.slice(0, -1)), books), car = career(bestByCo(hist), books);
+    var promoted = car.step > carWas.step;
+    // 주 단추는 하나 — 해피엔딩이면 크레딧, 틀린 문항이 있으면 오답, 아니면 새 시즌
+    var lead = happy ? 'credits' : P.wrong.length ? 'retry' : 'new';
+    function eBtn(k, label) { return '<button type="button" class="btn' + (k === lead ? '' : ' ghost') + '" data-act="' + k + '">' + label + '</button>'; }
+    var wp = papers.map(function (x) {
+      return { no: x.no || (x.kind === 'side' ? 'X-' + String(x.id || '').toUpperCase() : 'C-' + pad((x.idx || 0) + 1)),
+               t: x.kind === 'side' ? '돌발 · ' + (x.tag || x.title) : x.title, p: x.pct };
+    }).sort(function (x, y) { return x.p - y.p; });
+    var low = wp.filter(function (x) { return x.p < 50; }).length;
     $('#screen-end').innerHTML =
       '<div class="end' + (happy ? ' happy' : '') + '">' +
       '<div class="end-bg" aria-hidden="true"><i class="eb-m" style="background-image:url(' + bg + ')"></i>' +
         (happy ? '<i class="eb-c" style="background-image:url(' + bg + ')"></i>' : '') + '</div>' +
-      '<article class="notice">' +
-        '<header class="n-head"><div><span class="k">감사인 감리 결과 통지 · 1년 뒤</span><h1>' + esc(window.COMPANY.name + ' ' + window.COMPANY.fy.replace(/년.*/, '년') + ' 회계연도 감사') + '</h1></div>' +
-          '<dl><div><dt>시즌</dt><dd>' + S.seed + '</dd></div><div><dt>정답 의견</dt><dd>' + esc(dec ? dec.kind + (S.opinionOK ? ' · 맞힘' : S.opinionNear ? ' · 수위 착오' : ' · 틀림') : '미표명') + '</dd></div>' +
-          '<div><dt>편철 조서</dt><dd>' + papers.length + '장</dd></div></dl></header>' +
-        '<section class="n-grade"><span class="big ' + (a.tone === 'bad' ? 'bad' : a.tone === 'warn' ? 'warn' : '') + '">' + grade + '</span>' +
-          '<div><h2>' + esc(a.title) + '</h2><p>' + esc(a.text) + '</p></div>' +
-          '<span class="stamp' + (a.tone === 'ok' ? ' good' : '') + '">' + (a.tone === 'ok' ? '종결' : a.tone === 'warn' ? '개선<br>요구' : '조치<br>대상') + '</span></section>' +
-        '<section class="n-sec"><h3><span>숨어 있던 사실</span><span>발견 ' + E.found + '억 · 놓침 ' + E.missed + '억</span></h3><ul class="redact">' +
+      '<div class="e-grid">' +
+      // 왼쪽 — 결과 한눈에: 등급 · 수치 · 경력 · 다음 할 일
+      '<aside class="e-desk">' +
+        '<span class="e-k">감리 결과 통지 · 1년 뒤</span>' +
+        '<p class="e-co">' + esc(C.name + ' · ' + C.fy.replace(/년.*/, '년') + ' 회계연도') + '</p>' +
+        '<div class="e-vd"><span class="e-gl ' + grade + '">' + grade + '</span><h1>' + esc(a.title) + '</h1></div>' +
+        '<dl class="e-fig">' +
+          '<div><dt>평균 점수</dt><dd>' + avg + '</dd></div>' +
+          '<div><dt>감사증거</dt><dd>' + S.gauge.E + '</dd></div>' +
+          '<div><dt>신뢰</dt><dd>' + S.gauge.R + '</dd></div>' +
+          '<div><dt>편철 조서</dt><dd>' + papers.length + '<small>장</small></dd></div>' +
+          '<div><dt>돌발 업무</dt><dd>' + sideN + '<small>건</small></dd></div>' +
+          '<div><dt>개념 카드</dt><dd>' + E.learned + '<small>익힘</small></dd></div></dl>' +
+        '<div class="e-car career r' + car.step + '"><span class="rk-k">경력</span><b class="rk-v">' + car.rank + '</b>' +
+          (promoted ? '<em class="e-up">승진</em>' : '') +
+          (car.next
+            ? '<span class="e-nx">다음 <b>' + car.next.name + '</b> · 회사 ' + car.next.need + '곳 ' + car.next.min + ' 이상</span>' +
+              '<span class="rk-bar" aria-hidden="true">' + Array.apply(null, Array(car.next.need)).map(function (_, i) { return '<i' + (i < car.next.have ? ' class="on"' : '') + '></i>'; }).join('') + '</span>' +
+              '<span class="rk-n">' + car.next.have + ' / ' + car.next.need + '</span>'
+            : '<span class="e-nx">회사 ' + books.length + '곳 모두 A 이상</span>') + '</div>' +
+        '<nav class="e-act">' +
+          (P.wrong.length ? eBtn('retry', '오답 다시 풀기 <kbd>' + P.wrong.length + '</kbd>') : '') +
+          eBtn('new', '새 시즌') + eBtn('credits', '엔딩 크레딧') +
+          eBtn('binder', '조서 보기') + eBtn('copy', '첨삭 요청 복사 · 전체') + eBtn('home', '홈') + '</nav>' +
+        '<span class="e-seed">시즌 코드 ' + S.seed + '</span>' +
+      '</aside>' +
+      '<main class="e-paper">' +
+      // 공문 — 수신 · 제목 · 본문 번호 · 붙임 · 끝 · 발신 명의
+      '<article class="gm">' +
+        '<header class="gm-h"><b>금융감독원</b></header>' +
+        '<dl class="gm-to"><div><dt>수신</dt><dd>세종회계법인 대표이사</dd></div>' +
+          '<div><dt>제목</dt><dd>' + esc(C.name + ' ' + C.fy.replace(/년.*/, '년') + ' 회계연도 감사인 감리 결과 통지') + '</dd></div></dl>' +
+        '<section class="gm-i gm-res"><h2><span>1.</span>감리 결과</h2><p>' + esc(a.text) + '</p>' +
+          '<span class="gm-st ' + stTone + '">' + (a.tone === 'ok' ? '종결' : a.tone === 'warn' ? '개선<br>요구' : '조치<br>대상') + '</span></section>' +
+        '<section class="gm-i"><h2><span>2.</span>숨어 있던 사실</h2>' +
+          '<table class="gm-t gm-truth"><thead><tr><th>계정</th><th>내용</th><th class="c">감사인</th></tr></thead><tbody>' +
           E.rows.map(function (r, i) {
-            return '<li style="--d:' + (0.6 + i * 0.35) + 's"><span class="acct">' + esc(r.account) + '</span>' +
-              '<span class="rd"><b>' + esc(r.title) + (r.active && !r.nonMonetary ? ' · ' + r.amount.toFixed(1) + '억원' : '') + '</b>' + esc(r.text) +
-                (r.state === 'missed' && r.how ? '<small>' + esc(r.how) + '</small>' : '') + '</span>' +
-              '<span class="st ' + r.state + '">' + esc(r.nonMonetary && r.state === 'found' ? '발견 · 보고' : STATE_TXT[r.state]) + '</span></li>';
-          }).join('') + '</ul></section>' +
-        '<section class="n-sec"><h3><span>시즌 기록</span>' + (route.length ? '<span>경로 · ' + esc(route.join(' → ')) + '</span>' : '') + '</h3><div class="n-stats">' +
-          '<div><span class="k">평균 점수</span><b>' + avg + '</b></div>' +
-          '<div><span class="k">감사증거</span><b>' + S.gauge.E + '</b></div>' +
-          '<div><span class="k">신뢰</span><b>' + S.gauge.R + '</b></div>' +
-          '<div><span class="k">개념 카드</span><b>' + E.learned + '<small> 익힘</small></b></div>' +
-          '<div><span class="k">돌발 업무</span><b>' + sideN + '<small>건</small></b></div></div></section>' +
-        '<section class="n-sec"><h3><span>약한 곳부터</span><span>장면 · 업무별 평균</span></h3><div class="bars">' +
-          bars.map(function (b) {
-            return '<div class="bar-r ' + (b.p < 50 ? 'low' : b.p < 80 ? 'mid' : '') + '"><span>' + esc(b.k) + '</span><span class="tr"><i style="width:' + b.p + '%"></i></span><span class="pc">' + b.p + '</span></div>';
-          }).join('') + '</div></section>' +
-        (E.ethics && E.ethics.length ? '<section class="n-sec"><h3><span>독립성 · 윤리 점검</span><span>메신저에서 내린 판단 ' +
-            E.ethics.filter(function (x) { return x.ok; }).length + ' / ' + E.ethics.length + '</span></h3><ul class="n-eth">' +
+            return '<tr style="--d:' + (0.6 + i * 0.35) + 's"><td class="acct">' + esc(r.account) + '</td>' +
+              '<td class="rd"><b>' + esc(r.title) + (r.active && !r.nonMonetary ? ' · ' + r.amount.toFixed(1) + '억원' : '') + '</b>' + esc(r.text) +
+                (r.state === 'missed' && r.how ? '<small>' + esc(r.how) + '</small>' : '') + '</td>' +
+              '<td class="c"><span class="e-st ' + r.state + '">' + esc(r.nonMonetary && r.state === 'found' ? '발견 · 보고' : STATE_TXT[r.state]) + '</span></td></tr>';
+          }).join('') + '</tbody>' +
+          '<tfoot><tr><th>합계</th><td colspan="2">발견 ' + E.found + '억원 · 놓침 ' + E.missed + '억원</td></tr></tfoot></table></section>' +
+        '<section class="gm-i"><h2><span>3.</span>감사의견</h2><p class="gm-op">' +
+          (dec ? '<b>' + esc(dec.kind) + '</b>' + (S.opinionOK ? '맞힘' : S.opinionNear ? '수위 착오' : '틀림') : '<b>미표명</b>') + '</p></section>' +
+        '<p class="gm-att"><span>붙임</span>조서별 검토 결과 1부.<em>끝.</em></p>' +
+        '<footer class="gm-f"><div class="gm-from"><b>금융감독원 회계감리국</b><i class="gm-seal">회계<br>감리국</i></div>' +
+          '<div class="gm-who">' + av('fss', null, 'av') + '<span>담당</span><b>수석조사역 차무진</b></div></footer>' +
+      '</article>' +
+      // 붙임 — 조서별 검토 결과 (낮은 점수부터) · 독립성 · 윤리
+      '<article class="gm gm-ap">' +
+        '<header class="gm-ah"><span>붙임</span><h2>조서별 검토 결과</h2><span>낮은 점수부터' + (low ? ' · <b>50점 미만 ' + low + '건</b>' : '') + '</span></header>' +
+        '<table class="gm-t gm-wp"><thead><tr><th>조서번호</th><th>조서</th><th class="n">득점</th><th class="n">등급</th></tr></thead><tbody>' +
+          wp.map(function (x) {
+            return '<tr' + (x.p < 50 ? ' class="low"' : '') + '><td class="no">' + esc(x.no) + '</td><td>' + esc(x.t) + '</td>' +
+              '<td class="n">' + x.p + '</td><td class="n"><b class="gr ' + letter(x.p) + '">' + letter(x.p) + '</b></td></tr>';
+          }).join('') + '</tbody>' +
+          '<tfoot><tr><th colspan="2">평균</th><td class="n">' + avg + '</td><td class="n"><b class="gr ' + letter(avg) + '">' + letter(avg) + '</b></td></tr></tfoot></table>' +
+        (E.ethics && E.ethics.length ? '<h3 class="gm-sub"><span>독립성 · 윤리</span><span>메신저에서 내린 판단 ' +
+            E.ethics.filter(function (x) { return x.ok; }).length + ' / ' + E.ethics.length + '</span></h3><ul class="gm-eth">' +
           E.ethics.map(function (x) {
             return '<li class="' + (x.ok ? 'ok' : 'no') + '"><span class="m">' + (x.ok ? '✓' : '✗') + '</span><div><b>' + esc(x.label) + '</b>' +
               '<small>내 답 · ' + esc(x.pick) + (x.ok ? '' : ' · ' + esc(x.note || '')) + '</small></div></li>';
-          }).join('') + '</ul></section>' : '') +
-        (trail.length ? '<section class="n-sec"><h3><span>지나온 길</span><span>이 회사 경로 ' + esc(routeCount(P, window.SEASONS ? window.SEASONS.current().id : '-')) + '</span></h3><ol class="n-route">' +
+          }).join('') + '</ul>' : '') +
+      '</article>' +
+      // 지나온 길 · 1년 뒤 — 영화 층
+      '<section class="e-epi">' +
+        (trail.length ? '<h2 class="e-h"><span>지나온 길</span><span>이 회사 경로 ' + esc(routeCount(P, coId)) + '</span></h2><ol class="e-route">' +
           trail.map(function (t) {
             return '<li><span class="k">갈림길 ' + t.no + '</span><div class="nr-o">' + t.opts.map(function (o) {
                 return '<b class="' + (o.on ? 'on' : '') + '">' + esc(o.to || '') + '</b>';
               }).join('') + '</div>' +
               ((t.played || t.recap) ? '<p>' + (t.played ? '<em>' + esc(t.played) + '</em>' : '') + esc(t.recap || '') + '</p>' : '') + '</li>';
-          }).join('') + '</ol></section>' : '') +
-        '<section class="n-sec"><h3><span>그 뒤</span></h3><div class="n-epi">' +
-          '<div><span class="k">' + esc(window.COMPANY.name) + '</span>' + esc(E.company.text) + '</div>' +
-          '<div><span class="k">업무팀</span>' + esc(E.career.text) + '</div></div>' +
-          (E.people && E.people.length ? '<div class="n-people">' + E.people.map(function (f, i) {
-            var c = cast(f.who);
-            return '<div class="np" style="animation-delay:' + (0.2 + i * 0.12) + 's">' + window.ART.card(f.who, 'np-img') +
-              '<div><b>' + esc(c.name) + '</b><span>' + esc(c.role) + '</span><p>' + esc(f.t) + '</p></div></div>';
-          }).join('') + '</div>' : '') + '</section>' +
-        '<section class="n-sign">' + av('fss', null, 'av') + '<div><span class="k">금융감독원 회계감리국</span><b>수석조사역 차무진</b></div>' +
-          '<span class="n-seal">감리<br>종결</span></section>' +
-        '<footer class="n-foot">' +
-          (P.wrong.length ? '<button type="button" class="btn" data-act="retry">오답 다시 풀기 <kbd>' + P.wrong.length + '</kbd></button>' : '') +
-          '<button type="button" class="btn ' + (P.wrong.length ? 'ghost' : '') + '" data-act="new">새 시즌</button>' +
-          '<button type="button" class="btn ' + (happy ? 'cr-go' : 'ghost') + '" data-act="credits">엔딩 크레딧</button>' +
-          '<button type="button" class="btn ghost" data-act="binder">조서 보기</button>' +
-          '<button type="button" class="btn ghost" data-act="copy">첨삭 요청 복사 · 전체</button>' +
-          '<span class="spacer"></span><button type="button" class="btn ghost" data-act="home">홈</button>' +
-          '<textarea class="outbox" id="outbox" hidden readonly></textarea></footer>' +
-      '</article></div>';
+          }).join('') + '</ol>' : '') +
+        '<h2 class="e-h"><span>1년 뒤</span></h2>' +
+        '<div class="e-after"><div><span class="k">' + esc(C.name) + '</span><p>' + esc(E.company.text) + '</p></div>' +
+          '<div><span class="k">업무팀</span><p>' + esc(E.career.text) + '</p></div></div>' +
+        (E.people && E.people.length ? '<div class="e-people">' + E.people.map(function (f, i) {
+          var c = cast(f.who);
+          return '<figure style="animation-delay:' + (0.2 + i * 0.12) + 's">' + window.ART.card(f.who, 'ep-img') +
+            '<figcaption><b>' + esc(c.name) + '</b><span>' + esc(c.role) + '</span><p>' + esc(f.t) + '</p></figcaption></figure>';
+        }).join('') + '</div>' : '') +
+      '</section>' +
+      '<textarea class="outbox" id="outbox" hidden readonly></textarea>' +
+      '</main></div></div>';
     show('end');
     FX.play('stamp');
     E.rows.forEach(function (r, i) {
@@ -1992,7 +2027,7 @@
 
   /* 해피엔딩 — '종결' 도장에서 붉은 잉크가 퍼지고, 그 자리부터 색이 번진다 */
   function bloom() {
-    var end = $('#screen-end .end'), st = $('#screen-end .n-grade .stamp');
+    var end = $('#screen-end .end'), st = $('#screen-end .gm-st');
     if (!end || $('#screen-end').hidden) return;
     var r = st ? st.getBoundingClientRect() : { left: innerWidth / 2, top: innerHeight / 3, width: 0, height: 0 };
     var x = r.left + r.width / 2, y = r.top + r.height / 2;
