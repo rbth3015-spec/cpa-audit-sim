@@ -1102,16 +1102,18 @@
     return 'P-' + pad((practice ? practice.i : 0) + 1);
   }
   function partsBar() {
-    var it = cur.it, sc = it.sc, C = window.COMPANY || {};
+    var it = cur.it, sc = it.sc;
+    // 돌발 업무는 다른 고객사 자료다 — 시즌 회사 이름 · 기준일을 찍지 않는다
+    var C = cur.kind === 'scene' ? (window.COMPANY || {}) : (cur.unit && cur.unit.co) || null;
     var seat = it.seat, writer = seat ? cast(SEASON.povOf(seat)).name : '나';
     var rv = seat && REVIEW_OF[seat] ? cast(REVIEW_OF[seat]).name : '';
     var done = cur.grades.filter(Boolean).length, all = it.parts.length;
     var rvTxt = cur.wrapped ? '<b class="ok">✓ ' + esc(rv) + '</b>' : done ? esc(rv) + ' · ' + done + ' / ' + all : '<i class="box"></i>';
     return '<div class="jx-top"><header class="jx-h">' +
-        '<div class="jx-c"><span>세종회계법인 감사2본부 · 감사조서</span><b>' + esc(C.name || '') + '</b>' +
+        '<div class="jx-c"><span>세종회계법인 감사2본부 · 감사조서</span><b>' + esc(C ? C.name : '돌발 업무 · ' + ((cur.unit && cur.unit.tag) || sc.tag || '')) + '</b>' +
           '<span>' + esc([sc.area, (sc.standards || []).join(' · ')].filter(Boolean).join(' · ')) + '</span></div>' +
         '<dl class="jx-ref"><div><dt>조서번호</dt><dd>' + esc(wpNo()) + '</dd></div>' +
-          '<div><dt>기준일</dt><dd>' + esc((C.fy || '').replace(/년 |월 /g, '. ').replace('일', '.')) + '</dd></div>' +
+          (C && C.fy ? '<div><dt>기준일</dt><dd>' + esc(C.fy.replace(/년 |월 /g, '. ').replace('일', '.')) + '</dd></div>' : '') +
           '<div><dt>작성</dt><dd>' + esc(writer) + (sc.day ? '<small>' + esc(sc.day) + '</small>' : '') + '</dd></div>' +
           '<div><dt>검토</dt><dd class="jx-rv">' + (rv ? rvTxt : '—') + '</dd></div></dl>' +
       '</header>' +
@@ -1911,7 +1913,7 @@
     var lead = happy ? 'credits' : P.wrong.length ? 'retry' : 'new';
     function eBtn(k, label) { return '<button type="button" class="btn' + (k === lead ? '' : ' ghost') + '" data-act="' + k + '">' + label + '</button>'; }
     var wp = papers.map(function (x) {
-      return { no: x.no || (x.kind === 'side' ? 'X-' + String(x.id || '').toUpperCase() : 'C-' + pad((x.idx || 0) + 1)),
+      return { no: x.no || (x.kind === 'side' ? 'X-' + String(x.id || pad((x.idx || 0) + 1)).toUpperCase() : 'C-' + pad((x.idx || 0) + 1)),
                t: x.kind === 'side' ? '돌발 · ' + (x.tag || x.title) : x.title, p: x.pct };
     }).sort(function (x, y) { return x.p - y.p; });
     var low = wp.filter(function (x) { return x.p < 50; }).length;
@@ -1934,11 +1936,11 @@
           '<div><dt>개념 카드</dt><dd>' + E.learned + '<small>익힘</small></dd></div></dl>' +
         '<div class="e-car career r' + car.step + '"><span class="rk-k">경력</span><b class="rk-v">' + car.rank + '</b>' +
           (promoted ? '<em class="e-up">승진</em>' : '') +
-          (car.next
+          '<span class="e-nl">' + (car.next
             ? '<span class="e-nx">다음 <b>' + car.next.name + '</b> · 회사 ' + car.next.need + '곳 ' + car.next.min + ' 이상</span>' +
               '<span class="rk-bar" aria-hidden="true">' + Array.apply(null, Array(car.next.need)).map(function (_, i) { return '<i' + (i < car.next.have ? ' class="on"' : '') + '></i>'; }).join('') + '</span>' +
               '<span class="rk-n">' + car.next.have + ' / ' + car.next.need + '</span>'
-            : '<span class="e-nx">회사 ' + books.length + '곳 모두 A 이상</span>') + '</div>' +
+            : '<span class="e-nx">회사 ' + books.length + '곳 모두 A 이상</span>') + '</span></div>' +
         '<nav class="e-act">' +
           (P.wrong.length ? eBtn('retry', '오답 다시 풀기 <kbd>' + P.wrong.length + '</kbd>') : '') +
           eBtn('new', '새 시즌') + eBtn('credits', '엔딩 크레딧') +
@@ -2117,11 +2119,12 @@
     if (sceneIdx >= 0) T.i = sceneIdx;
     var vid = opt.vid || (sc.variants ? sc.variants[Math.floor(Math.random() * sc.variants.length)].id : null);
     var it = SEASON.resolve(sc, T, vid);
+    var co = src.scene ? { name: window.COMPANY.name, fy: window.COMPANY.fy } : null;   // 연습 — 그 장면의 회사 (돌발 업무는 따로 없다)
     if (opt.keys) it.parts = it.parts.filter(function (p) { return opt.keys.indexOf(p.key) >= 0; });
     if (opt.type) it.parts = it.parts.filter(function (p) { return p.type === opt.type; });
     if (back) window.SEASONS.use(back);
     if (!it.parts.length) return null;
-    return { kind: 'practice', it: it, tag: src.tag };
+    return { kind: 'practice', it: it, tag: src.tag, co: co };
   }
 
   function wrongUnits() {
