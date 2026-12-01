@@ -113,12 +113,15 @@
     };
     document.head.appendChild(el);
   }
+  // 음이 있는 소리(칼림바 · 플럭 · 호른 등) — 속도를 흔들면 음높이가 바뀌어 틀린 음처럼 들린다
+  var TONAL = { msg: 1, bond: 1, great: 1, ok: 1, bad: 1, reveal: 1 };
   function sample(name) {
     var takes = SAMPLES[name];
     if (!takes) return false;
     var s = ctx.createBufferSource();
     s.buffer = takes[Math.floor(Math.random() * takes.length)];
-    s.playbackRate.value = 0.97 + Math.random() * 0.06;      // 같은 소리도 매번 조금씩 다르게
+    // 도장 · 종이 · 딸깍처럼 음이 없는 소리만 매번 조금씩 다르게
+    s.playbackRate.value = TONAL[name] ? 1 : 0.97 + Math.random() * 0.06;
     s.connect(sbus);
     s.start();
     return true;
