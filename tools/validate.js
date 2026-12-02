@@ -78,6 +78,12 @@ function checkPart(tag, p) {
   if (!CAST[p.who]) fail(`${tag} 묻는 사람 없음: ${p.who}`);
   if (!p.say) fail(`${tag} 대사 없음`);
   if (!p.ask) fail(`${tag} 지시문 없음`);
+  // 문장 규칙 — 보기 · 분류 항목을 「이름 — 설명」 토막말로 잇지 않는다(괄호나 문장으로 푼다).
+  // 정답 보기에만 이유를 붙이면 답이 드러나고, 토막말은 무엇을 고르는지 흐린다. 양식 칩 힌트도 물음표로 던지지 않는다.
+  [].concat(Array.isArray(p.options) ? p.options : [], Array.isArray(p.items) ? p.items : []).forEach(o => {
+    if (o && typeof o.t === 'string' && o.t.includes(' — ')) fail(`${tag} 보기 · 항목을 줄표로 이음: ${o.t}`);
+  });
+  (p.guide || []).forEach(g => { if (String(g).includes('?')) fail(`${tag} 양식 칩 힌트가 물음표: ${g}`); });
   if (!p.rubric || !p.rubric.must || !p.rubric.must.length) fail(`${tag} 채점 논점 없음`);
   if (p.type === 'write' || p.type === 'judge') {
     if (!p.model) fail(`${tag} 모범답안 없음`);

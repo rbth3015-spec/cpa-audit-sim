@@ -178,7 +178,7 @@ window.MINIDATA = {
   },
 
   count: {
-    title: '본사 창고 테스트카운트',
+    title: '본사 창고 테스트 실사',
     system: 'WMS · 본사 창고 랙 현황',
     cols: ['A', 'B', 'C', 'D', 'E'],
     rows: [1, 2, 3, 4],
