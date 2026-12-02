@@ -958,6 +958,48 @@
           '<span>' + esc(SEASON.SEATS[it.seat].name) + '</span>' + rankBars(it.seat) + '</span>' +
         '<em class="pv-tag">나의 시점</em></div>';
   }
+  // 자료 속 번호 목록 — ①~⑳ · ㉠~㉭ · ⓐ~ⓩ 가 차례대로 셋 이상 이어지면 항목마다 줄을 나눈다.
+  // 단서 형광펜(mark) 안은 자르지 않는다. 앞에서 「①②의 …」처럼 가리키기만 한 표지는 차례가 끊겨 나누지 않는다.
+  var LIST_FAM = [[0x2460, 0x2473], [0x3260, 0x326D], [0x24D0, 0x24E9]];
+  function listMark(ch) {
+    var c = ch.charCodeAt(0);
+    for (var f = 0; f < LIST_FAM.length; f++) if (c >= LIST_FAM[f][0] && c <= LIST_FAM[f][1]) return { f: f, n: c - LIST_FAM[f][0] };
+    return null;
+  }
+  function situ(h) {
+    var cand = [], depth = 0, i = 0;
+    while (i < h.length) {
+      if (h.charAt(i) === '<') {
+        var end = h.indexOf('>', i);
+        if (end < 0) break;
+        var tag = h.slice(i, end + 1);
+        if (/^<mark\b/.test(tag)) {
+          var m0 = !depth && listMark(h.charAt(end + 1));
+          if (m0) cand.push({ at: i, f: m0.f, n: m0.n });
+          depth++;
+        } else if (/^<\/mark/.test(tag)) depth = Math.max(0, depth - 1);
+        i = end + 1;
+        continue;
+      }
+      var m = !depth && listMark(h.charAt(i));
+      if (m) cand.push({ at: i, f: m.f, n: m.n });
+      i++;
+    }
+    var runs = [], run = [];
+    cand.forEach(function (x) {
+      var last = run[run.length - 1];
+      if (last && x.f === last.f && x.n === last.n + 1) run.push(x);
+      else { if (run.length >= 3) runs.push(run); run = [x]; }
+    });
+    if (run.length >= 3) runs.push(run);
+    if (!runs.length) return '<p class="text">' + h + '</p>';
+    var cut = [];
+    runs.forEach(function (r) { r.forEach(function (x) { cut.push(x.at); }); });
+    var lead = h.slice(0, cut[0]).trim();
+    return (lead ? '<p class="text">' + lead + '</p>' : '') + '<ul class="text tl">' + cut.map(function (a, k) {
+      return '<li>' + h.slice(a, k + 1 < cut.length ? cut[k + 1] : h.length).trim() + '</li>';
+    }).join('') + '</ul>';
+  }
   function numeric(v) { return /^[\s\d,.()%△▲\-−+~×/]*(억원|억|원|만원|백만원|건|%|배|개)?$/.test(String(v)) && /\d/.test(String(v)); }
 
   function drawCase() {
@@ -976,13 +1018,12 @@
     // 나의 시점 — 시점이 바뀐 장면이면 옛 사람 이름이 빠지고 새 사람이 들어온다
     var was = cur.seatFrom && cur.seatFrom !== it.seat ? cast(SEASON.povOf(cur.seatFrom)) : null;
     var html = povBar(it, was) +
-      '<div class="who" id="who"><span class="who-av">' + av(it.speaker) + '</span><div class="who-t"><div class="nm"></div><div class="say"></div></div></div>' +
       (it.note ? '<p class="note">' + esc(it.note) + '</p>' : '') +
       '<article class="pbc"><header class="pbc-h"><span>' + (cur.kind === 'side' ? '업무 자료' : '회사 제시 자료') + '</span>' +
         (clues.length ? '<span class="pbc-n">단서 <b id="clue-n">0</b> / ' + clues.length + '</span>' : '') +
         '<i class="pbc-st">' + (cur.kind === 'practice' ? '연습' : '회사 제시') + '</i></header>' +
       tipBox('clue', clues.length) +
-      '<p class="text">' + mk(it.situation || '') + '</p>';
+      situ(mk(it.situation || ''));
     (it.exhibits || []).forEach(function (x) {
       if (x.type === 'kv') {
         html += '<div class="exh"><div class="ex-t"><span>' + esc(x.title) + '</span></div><table class="kv">' +
@@ -1001,7 +1042,9 @@
       }
     });
     var el = $('#case');
-    el.innerHTML = html + '</article>';
+    // 말하는 사람은 자료 아래에 작게 — 물음(오른쪽 조서)이 먼저 읽히게
+    el.innerHTML = html + '</article>' +
+      '<div class="who" id="who"><span class="who-av">' + av(it.speaker) + '</span><div class="who-t"><div class="nm"></div><div class="say"></div></div></div>';
     // 넘기는 연출은 한 번만 — 미니게임(넓은 화면)에서 상황 칸이 다시 나타날 때 또 돌지 않게 가라앉힌다
     if (was) setTimeout(function () {
       var bar = $('.pov-bar.moved', el);
@@ -1145,8 +1188,8 @@
     var c = cast(p.who);
     // 미니게임은 TIP 대신 방법 창이 알려 준다 (같은 말을 두 번 하지 않게)
     $('#task').innerHTML = partsBar() + (wide && window.MINIS[p.game].howto ? '' : tipBox(p.type)) +
-      (wide ? povBar(it, null) + '<div class="who sm" style="margin-bottom:12px">' + av(p.who) + '<div><div class="nm">' + esc(c.name) + '<span>' + esc(c.role) + '</span></div><div class="say">' + esc(p.say) + '</div></div></div>' +
-        '<p class="ask" style="font-size:18px;margin-bottom:12px">' + esc(p.ask) + '</p>' : '') +
+      (wide ? povBar(it, null) + '<p class="ask">' + esc(p.ask) + '</p>' +
+        '<div class="who sm">' + av(p.who) + '<div><div class="nm">' + esc(c.name) + '<span>' + esc(c.role) + '</span></div><div class="say">' + esc(p.say) + '</div></div></div>' : '') +
       '<div class="part" id="part"></div><div id="after"></div>';
     $('#task').onclick = function (e) {
       var x = e.target.closest('[data-tip-x]');

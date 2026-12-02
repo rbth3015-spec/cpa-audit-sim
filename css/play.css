@@ -149,7 +149,12 @@
 .who .say { margin-top: 6px; font: 400 17px/1.5 var(--serif); color: var(--ink); position: relative; }
 .desk .who .nm { color: var(--film-ink); }
 .desk .who .nm span { color: var(--film-dim); }
-.desk .who .say { display: inline-block; padding: 9px 13px; border-radius: 4px 14px 14px 14px; background: #1c3a41; color: var(--film-ink); font-size: 16px; }
+/* 말하는 사람 — 자료 아래에 작게. 물음(오른쪽 조서)보다 약하게 */
+.desk .who { grid-template-columns: 34px minmax(0, 1fr); gap: 10px; margin: 16px 2px 0; padding-top: 14px; border-top: 1px solid rgba(237, 244, 240, .12); }
+.desk .who .who-av, .desk .who img, .desk .who .av { width: 34px; height: 34px; }
+.desk .who .av.ph { font-size: 15px; }
+.desk .who .nm { padding-top: 0; font-size: 13px; }
+.desk .who .say { display: block; margin-top: 3px; font: 400 14px/1.55 var(--sans); color: rgba(237, 244, 240, .74); }
 .who .say.pop { animation: rise .35s both; }
 .note { margin: 12px 0 0; padding: 8px 12px; border-radius: 0 var(--r) var(--r) 0; background: var(--warn-soft); border-left: 3px solid var(--warn); font: 600 13px/1.45 var(--sans); color: var(--ink); }
 .desk .note { background: rgba(255, 178, 74, .12); border-left-color: var(--amber); color: var(--film-ink); }
@@ -168,6 +173,10 @@
 }
 
 .text { margin: 0; font: 400 16px/1.9 var(--serif); color: var(--ink-2); text-wrap: pretty; }
+/* 자료 속 번호 목록 — 항목마다 한 줄, 둘째 줄부터는 표지 뒤에 맞춘다 */
+.text.tl { list-style: none; margin: 8px 0 0; padding: 0; }
+.tl li { padding-left: 1.3em; text-indent: -1.3em; }
+.tl li + li { margin-top: 4px; }
 mark.clue {
   background: transparent; color: inherit; cursor: pointer; padding: 0 1px;
   border-bottom: 2px dashed var(--clue); -webkit-box-decoration-break: clone; box-decoration-break: clone;
@@ -232,7 +241,13 @@ table.tb tr.sum td { font-weight: 800; color: var(--ink); border-top: 1px solid 
 .tip button { margin-left: auto; opacity: .55; font-size: 16px; line-height: 1; }
 .tip button:hover { opacity: 1; }
 
-.ask { margin: 0; font: 700 21px/1.6 var(--serif); text-wrap: pretty; }
+/* 물음 — 조서에서 가장 먼저 읽히는 줄. 노랑 = 지금 할 것 */
+.ask { margin: 0; padding-left: 16px; border-left: 4px solid var(--sel); font: 800 22px/1.55 var(--serif); color: var(--ink); text-wrap: pretty; }
+.task > .ask { margin-bottom: 10px; }
+.task > .who.sm { grid-template-columns: 30px minmax(0, 1fr); gap: 10px; margin: 0 0 14px 20px; }
+.task > .who.sm .av { width: 30px; height: 30px; }
+.task > .who.sm .nm { padding-top: 0; font-size: 13px; }
+.task > .who.sm .say { margin-top: 2px; font: 400 14px/1.5 var(--sans); color: var(--dim); }
 .reqs { list-style: none; margin: 12px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
 .reqs li { font: 500 13px/1.35 var(--sans); border: 0; border-radius: var(--r); padding: 6px 10px; background: var(--panel-2); word-break: keep-all; }
 .reqs li b { font-weight: 800; margin-right: 6px; }
