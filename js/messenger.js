@@ -6,6 +6,10 @@
 
      MESSENGER.play(beats, S, { onChoice(beat, i) → 결과, onSeen(beat), onDone() })
 
+   생김새는 사내 PC 메신저 — 창 제목줄 · 내 프로필 · 대화방 목록(미리보기 · 시각 · 안 읽음) ·
+   방 머리(인원) · 말풍선 옆 시각과 안 읽은 사람 수 · 입력창. 고른 답장은 입력창에 쳐진 뒤 보내진다.
+   대면(talk)은 메신저가 아니라 장소 · 녹취 화면으로 그린다.
+
    조작  Enter · Space  입력 중이면 끝까지 넘기기 / 다 나왔으면 다음
          1 · 2 · 3      답장 고르기
          Esc            대화 건너뛰기 (고르지 않은 선택은 그냥 지나간다)
@@ -22,16 +26,25 @@
   function cast(k) { return (global.CAST || {})[k] || { name: k, role: '' }; }
   function signed(n) { return n > 0 ? '+' + n : '−' + Math.abs(n); }
 
+  var TEAM = ['partner', 'manager', 'assoc', 'kyuri'];   // 감사팀 방 사람들
   var isOpen = false;
 
-  function roomIcon(b) {
-    if (b.room === 'team') return '<span class="mr-ic">#</span>';
-    if (b.room === 'talk') return '<span class="mr-ic talk">◎</span>';
-    return ART.face(b.who, null, 'mr-av');
+  // '11. 13. (목) 18:40' → { day: '11월 13일 목요일', hm: '오후 6:40' }
+  function when(t) {
+    var m = /(\d+)\.\s*(\d+)\.\s*\((.)\)\s*(\d+):(\d+)/.exec(t || '');
+    if (!m) return { day: t || '', hm: '' };
+    var h = +m[4], ap = h < 12 ? '오전' : '오후', h12 = h % 12 || 12;
+    return { day: m[1] + '월 ' + m[2] + '일 ' + m[3] + '요일', hm: ap + ' ' + h12 + ':' + m[5] };
   }
+  // 방 사진 — 감사팀은 네 사람을 2×2 로 묶는다
+  function roomAv(b, cls) {
+    if (b.room === 'team') return '<span class="rv-grp ' + (cls || '') + '">' + TEAM.map(function (w) { return ART.face(w, null, 'av'); }).join('') + '</span>';
+    if (b.room === 'talk') return '<span class="rv-ic ' + (cls || '') + '">대면</span>';
+    return '<span class="rv-one ' + (cls || '') + '">' + ART.face(b.who, null, 'av') + '</span>';
+  }
+  function members(b) { return b.room === 'team' ? TEAM.length : b.room === 'talk' ? 0 : 2; }
   function roomSub(b) {
-    if (b.room === 'team') return '정한별 · 유가온 · 한결 · 심규리';
-    if (b.room === 'talk') return '대면';
+    if (b.room === 'team') return TEAM.map(function (w) { return cast(w).name; }).join(' · ');
     var c = cast(b.who);
     return c.role + (c.org ? ' · ' + c.org : '');
   }
@@ -44,8 +57,13 @@
     // 대화마다 「나」가 누구인지 — 없으면 방금 끝낸 장면의 시점
     function povOf(b) { return b.pov || (global.SEASON && S.seat ? global.SEASON.povOf(S.seat) : 'manager'); }
     function mine(m, b) { return m.from === 'me' || (!!m.from && m.from === povOf(b)); }
+    function preview(b) {
+      var ms = b.msgs.filter(function (m) { return m.t && m.from; });
+      var m = ms.length ? ms[ms.length - 1] : null;
+      return m ? (mine(m, b) ? '나: ' : '') + m.t : '';
+    }
 
-    // 지난 대화방 (이번 대화 말고 이미 이야기한 방)
+    // 지난 대화방 (이번 대화 말고 이미 이야기한 방) — 마지막 줄을 미리보기로
     var past = [], seenRoom = {};
     beats.forEach(function (b) { seenRoom[b.room + '|' + b.name] = 1; });
     (S.story.chat || []).slice().reverse().forEach(function (m) {
@@ -60,45 +78,68 @@
     el.innerHTML =
       '<div class="msg-bg"></div>' +
       '<div class="msgr" role="dialog" aria-label="메신저">' +
-        '<aside class="msgr-rail"><div class="mr-h"><b>세종 메신저</b><span class="mr-me" id="mr-me"></span></div>' +
-          '<ul class="mr-list" id="mr-now"></ul>' +
-          (past.length ? '<div class="mr-sep">지난 대화</div><ul class="mr-list past">' + past.map(function (m) {
-            var who = /^dm:/.test(m.room) ? m.room.slice(3) : null;
-            return '<li>' + (m.room === 'team' ? '<span class="mr-ic">#</span>' : ART.face(who, null, 'mr-av')) +
-              '<span class="mr-n">' + esc(m.name) + '</span></li>';
-          }).join('') + '</ul>' : '') +
-          '<div class="mr-f"><kbd>Enter</kbd> 넘기기 <kbd>Esc</kbd> 건너뛰기</div></aside>' +
-        '<section class="msgr-main"><header class="mm-h" id="mm-h"></header>' +
-          '<div class="mm-body" id="mm-body" aria-live="polite"></div>' +
-          '<footer class="mm-f" id="mm-f"></footer></section>' +
+        '<header class="mw-bar"><span class="mw-app"><i></i>세종 메신저</span><span class="mw-k" id="mw-k"></span>' +
+          '<button type="button" class="mw-skip" data-act="skip">건너뛰기 <kbd>Esc</kbd></button></header>' +
+        '<div class="mw-in">' +
+          '<aside class="msgr-rail">' +
+            '<div class="mr-me" id="mr-me"></div>' +
+            '<div class="mr-sec"><b>대화</b><span id="mr-cnt"></span></div>' +
+            '<ul class="mr-list" id="mr-now"></ul>' +
+            (past.length ? '<div class="mr-sec"><b>지난 대화</b></div><ul class="mr-list past">' + past.map(function (m) {
+              var who = /^dm:/.test(m.room) ? m.room.slice(3) : null;
+              var b0 = { room: m.room, who: who };
+              return '<li>' + roomAv(b0, 'sm') + '<span class="mr-t"><b>' + esc(m.name) + '</b><span>' + esc(m.t || m.sys || '') + '</span></span>' +
+                '<time>' + esc(when(m.time).hm) + '</time></li>';
+            }).join('') + '</ul>' : '') +
+          '</aside>' +
+          '<section class="msgr-main"><header class="mm-h" id="mm-h"></header>' +
+            '<div class="mm-place" id="mm-place"></div>' +
+            '<div class="mm-body" id="mm-body" aria-live="polite"></div>' +
+            '<div class="mm-pick" id="mm-pick"></div>' +
+            '<footer class="mm-f"><div class="mm-in" id="mm-in"><span class="ph">메시지 입력</span></div>' +
+              '<button type="button" class="mm-send" id="mm-send" tabindex="-1" disabled>전송</button></footer>' +
+          '</section>' +
+        '</div>' +
       '</div>';
     document.body.appendChild(el);
     var $ = function (s) { return el.querySelector(s); };
-    var body = $('#mm-body'), foot = $('#mm-f');
+    var body = $('#mm-body'), pick = $('#mm-pick'), inBox = $('#mm-in'), send = $('#mm-send');
 
-    var bi = 0, queue = [], timer = null, fast = false, state = 'idle', last = null, typingEl = null, pending = null;
+    var bi = 0, queue = [], timer = null, fast = false, state = 'idle', last = null, typingEl = null, pending = null, typeT = null;
 
     function drawRail() {
       $('#mr-now').innerHTML = beats.map(function (b, i) {
         var unread = i > bi ? b.msgs.filter(function (m) { return m.from && !mine(m, b); }).length : 0;
-        return '<li class="' + (i === bi ? 'on' : i < bi ? 'read' : '') + '">' + roomIcon(b) +
-          '<span class="mr-n">' + esc(b.room === 'talk' ? '대면 · ' + b.name : b.name) + '</span>' +
-          (unread ? '<i class="mr-u">' + unread + '</i>' : '') + '</li>';
+        var pv = i <= bi ? preview(b) : ((b.msgs.filter(function (m) { return m.from && !mine(m, b); })[0] || {}).t || '');
+        return '<li class="' + (i === bi ? 'on' : i < bi ? 'read' : 'new') + '">' + roomAv(b, 'sm') +
+          '<span class="mr-t"><b>' + esc(b.room === 'talk' ? '대면 · ' + b.name : b.name) +
+            (members(b) > 2 ? '<em>' + members(b) + '</em>' : '') + '</b><span>' + esc(i === bi && state !== 'next' ? '' : pv) + '</span></span>' +
+          '<span class="mr-r"><time>' + esc(when(b.time).hm) + '</time>' + (unread ? '<i class="mr-u">' + unread + '</i>' : '') + '</span></li>';
       }).join('');
+      var n = beats.length - bi - 1;
+      $('#mr-cnt').textContent = n > 0 ? '안 읽은 방 ' + n : '';
     }
 
     function startBeat(i) {
       var b = beats[i];
       bi = i; last = null; fast = false;
       el.querySelector('.msg-bg').style.backgroundImage = 'url(' + ART.sceneSrc(b.bg) + ')';
-      el.classList.toggle('talk', b.mode === 'talk');
-      var pv = povOf(b), pc = cast(pv);
-      $('#mr-me').innerHTML = ART.face(pv, null, 'mr-av') + '<span><b>' + esc(pc.name) + '</b>' + esc(pc.role) + '</span><em>나의 시점</em>';
-      $('#mm-h').innerHTML = '<div class="mm-t">' + roomIcon(b) + '<div><b>' + esc(b.room === 'talk' ? b.name : b.name) + '</b>' +
-        '<span>' + esc(roomSub(b)) + '</span></div></div>' +
-        '<div class="mm-r"><span class="mm-pov">' + ART.face(pv, null, 'mr-av') + '<b>' + esc(pc.name) + '</b><em>나의 시점</em></span><time>' + esc(b.time) + '</time></div>';
-      body.innerHTML = '<div class="m-day">' + esc(b.time.split(' ').slice(0, 3).join(' ')) + '</div>';
-      foot.innerHTML = '';
+      var talk = b.mode === 'talk';
+      el.classList.toggle('talk', talk);
+      var pv = povOf(b), pc = cast(pv), w = when(b.time);
+      $('#mr-me').innerHTML = ART.face(pv, null, 'av') + '<span><b>' + esc(pc.name) + '</b>' + esc(pc.role) + '</span><em>나의 시점</em>';
+      $('#mw-k').textContent = w.day + ' ' + w.hm;
+      $('#mm-h').innerHTML = (talk
+        ? '<div class="mm-t"><span class="rv-ic">대면</span><div><b>' + esc(b.name) + '</b><span>얼굴을 보고 나누는 이야기 · 기록</span></div></div>'
+        : '<div class="mm-t">' + roomAv(b) + '<div><b>' + esc(b.name) + (members(b) > 2 ? '<em>' + members(b) + '</em>' : '') + '</b>' +
+            '<span>' + esc(roomSub(b)) + '</span></div></div>') +
+        '<span class="mm-pov">' + ART.face(pv, null, 'av') + '<b>' + esc(pc.name) + '</b><em>나의 시점</em></span>';
+      // 대면 — 그 자리의 사진 · 시각
+      $('#mm-place').innerHTML = talk ? '<span class="pl-ph" style="background-image:url(' + ART.sceneSrc(b.bg) + ')"></span>' +
+        '<span class="pl-t"><b>' + esc(b.name) + '</b><time>' + esc(w.day + ' ' + w.hm) + '</time></span>' : '';
+      body.innerHTML = talk ? '' : '<div class="m-day"><span>' + esc(w.day) + '</span></div>';
+      pick.innerHTML = '';
+      setInput('');
       drawRail();
       queue = b.msgs.slice();
       state = 'typing';
@@ -124,15 +165,17 @@
 
     function showTyping(from) {
       hideTyping();
+      var cont = last === from;
       typingEl = document.createElement('div');
-      typingEl.className = 'm-row typing' + (last === from ? ' cont' : '');
-      typingEl.innerHTML = (last === from ? '<span class="m-gap"></span>' : ART.face(from, null, 'av')) +
-        '<div class="m-col">' + (last === from ? '' : '<span class="m-n">' + esc(cast(from).name) + '</span>') +
-        '<span class="m-b"><i></i><i></i><i></i></span></div>';
+      typingEl.className = 'm-row typing' + (cont ? ' cont' : '');
+      typingEl.innerHTML = (cont ? '<span class="m-gap"></span>' : ART.face(from, null, 'av')) +
+        '<div class="m-col">' + (cont ? '' : '<span class="m-n">' + esc(cast(from).name) + '</span>') +
+        '<div class="m-line"><span class="m-b"><i></i><i></i><i></i></span></div></div>';
       body.appendChild(typingEl);
+      setInput('', cast(from).name + ' 님이 입력 중');
       scroll();
     }
-    function hideTyping() { if (typingEl) { typingEl.remove(); typingEl = null; } }
+    function hideTyping() { if (typingEl) { typingEl.remove(); typingEl = null; setInput(''); } }
     /* 끝까지 넘기기 — 입력 중이던 메시지부터 마저 보여 준다 */
     function rush() {
       fast = true;
@@ -142,9 +185,18 @@
       pump();
     }
     function scroll() { body.scrollTop = body.scrollHeight; }
+    // 입력창 — 글이 있으면 글, 없으면 안내(입력 중 · 자리 표시)
+    function setInput(text, hint) {
+      inBox.innerHTML = text ? '<span class="tx">' + esc(text) + '</span><i class="caret"></i>' : '<span class="ph">' + esc(hint || '메시지 입력') + '</span>';
+      inBox.classList.toggle('busy', !!hint);
+      send.disabled = !text;
+    }
+    // 내가 보낸 말 — 남이 말하면 읽음으로
+    function readMine() { body.querySelectorAll('.m-rd').forEach(function (r) { r.remove(); }); }
 
     function render(m) {
-      var b = beats[bi], d = document.createElement('div');
+      var b = beats[bi], d = document.createElement('div'), hm = when(b.time).hm;
+      var talk = b.mode === 'talk';
       if (m.verdict) {
         var v = m.verdict;
         d.className = 'm-verdict ' + (v.ok ? 'ok' : 'no');
@@ -162,17 +214,22 @@
         STORY.log(S, b, m);
         last = null;
       } else if (mine(m, b)) {
-        d.className = 'm-row me';
-        d.innerHTML = '<div class="m-col"><span class="m-b">' + esc(m.t) + '</span></div>';
+        var rd = talk ? 0 : members(b) - 1;
+        d.className = 'm-row me' + (last === 'me' ? ' cont' : '');
+        d.innerHTML = '<div class="m-col">' + (talk ? '<span class="m-n">' + esc(cast(povOf(b)).name) + '</span>' : '') +
+          '<div class="m-line"><span class="m-meta">' + (rd ? '<i class="m-rd">' + rd + '</i>' : '') + '<time class="m-tm">' + esc(hm) + '</time></span>' +
+          '<span class="m-b">' + esc(m.t) + '</span></div></div>';
         STORY.log(S, b, { from: povOf(b), t: m.t, me: 1 });
         if (m.from !== 'me') FX.play('send');
         last = 'me';
       } else {
         var cont = last === m.from;
+        readMine();
         d.className = 'm-row' + (cont ? ' cont' : '');
         d.innerHTML = (cont ? '<span class="m-gap"></span>' : ART.face(m.from, m.mood, 'av')) +
           '<div class="m-col">' + (cont ? '' : '<span class="m-n">' + esc(cast(m.from).name) + '<em>' + esc(cast(m.from).role) + '</em></span>') +
-          '<span class="m-b' + (m.mood ? ' mood-' + m.mood : '') + '">' + esc(m.t) + '</span></div>';
+          '<div class="m-line"><span class="m-b' + (m.mood ? ' mood-' + m.mood : '') + '">' + esc(m.t) + '</span>' +
+          '<span class="m-meta"><time class="m-tm">' + esc(hm) + '</time></span></div></div>';
         STORY.log(S, b, m);
         FX.play('msg');
         last = m.from;
@@ -186,21 +243,27 @@
       var b = beats[bi];
       if (b.choice && b._pick == null) return showChoices(b);
       state = 'next';
+      drawRail();
       var more = bi < beats.length - 1;
-      foot.innerHTML = '<button type="button" class="btn sm" data-act="next">' + (more ? '다음 대화' : '계속') + ' <kbd>Enter</kbd></button>';
-      var nb = foot.querySelector('[data-act="next"]');
+      pick.innerHTML = '<div class="mp-next"><span>' + (more ? '다음 대화 · ' + esc(beats[bi + 1].room === 'talk' ? '대면 · ' + beats[bi + 1].name : beats[bi + 1].name) : '대화 끝') + '</span>' +
+        '<button type="button" class="btn sm" data-act="next">' + (more ? '다음 대화' : '계속') + ' <kbd>Enter</kbd></button></div>';
+      var nb = pick.querySelector('[data-act="next"]');
       if (nb) nb.focus({ preventScroll: true });
+      requestAnimationFrame(scroll);          // 아래 칸이 늘어난 만큼 마지막 말이 가리지 않게
     }
 
     function showChoices(b) {
       state = 'choice';
       // 갈림길 — 고른 답장에 따라 다음 장면이 달라진다. 어디로 가는지 답장 밑에 적는다
-      foot.innerHTML = '<div class="mc-h' + (b.fork ? ' fork' : '') + '">' + (b.fork ? '갈림길' + (b.forkOf > 1 ? ' ' + b.forkNo + ' / ' + b.forkOf : '') : '답장') + '</div><div class="mc-list' + (b.fork ? ' fork' : '') + '">' + b.choice.opts.map(function (o, i) {
-        return '<button type="button" class="mc" data-i="' + i + '"><kbd>' + (i + 1) + '</kbd><span>' + esc(o.t) +
-          (b.fork && o.to ? '<small>' + esc(o.to + (o.sub ? ' · ' + o.sub : '')) + '</small>' : '') + '</span></button>';
-      }).join('') + '</div>';
-      var first = foot.querySelector('.mc');
+      pick.innerHTML = '<div class="mc-h' + (b.fork ? ' fork' : '') + '">' + (b.fork ? '갈림길' + (b.forkOf > 1 ? ' ' + b.forkNo + ' / ' + b.forkOf : '') + ' · 고른 쪽으로 이야기가 갈린다' : '답장 고르기') + '</div>' +
+        '<div class="mc-list' + (b.fork ? ' fork' : '') + '">' + b.choice.opts.map(function (o, i) {
+          return '<button type="button" class="mc" data-i="' + i + '"><kbd>' + (i + 1) + '</kbd><span>' + esc(o.t) +
+            (b.fork && o.to ? '<small>' + esc(o.to + (o.sub ? ' · ' + o.sub : '')) + '</small>' : '') + '</span></button>';
+        }).join('') + '</div>';
+      setInput('', '답장을 고르면 여기에 쳐진다');
+      var first = pick.querySelector('.mc');
       if (first) first.focus({ preventScroll: true });
+      requestAnimationFrame(scroll);
     }
 
     function fxHtml(r) {
@@ -222,12 +285,30 @@
       return chips.length ? chips.join('') : '';
     }
 
+    // 고른 답장이 입력창에 쳐진 뒤 보내진다 (대면은 바로 말한다)
     function choose(i) {
       var b = beats[bi];
       if (state !== 'choice' || !b.choice || !b.choice.opts[i]) return;
       b._pick = i;
+      state = 'sending';
+      var text = b.choice.opts[i].t;
+      pick.querySelectorAll('.mc').forEach(function (c, k) { c.disabled = true; c.classList.toggle('chosen', k === i); });
+      var reduce = global.matchMedia && global.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (b.mode === 'talk' || reduce) return sent(b, i);
+      var n = 0, step = Math.max(1, Math.ceil(text.length / 18));
+      clearInterval(typeT);
+      typeT = setInterval(function () {
+        n = Math.min(text.length, n + step);
+        setInput(text.slice(0, n));
+        if (n % (step * 3) === 0) FX.play('type');
+        if (n >= text.length) { clearInterval(typeT); setTimeout(function () { sent(b, i); }, 220); }
+      }, 28);
+    }
+    function sent(b, i) {
+      if (state === 'closed') return;
       state = 'typing';
-      foot.innerHTML = '';
+      pick.innerHTML = '';
+      setInput('');
       render({ from: 'me', t: b.choice.opts[i].t });
       FX.play('send');
       var r = opt.onChoice ? opt.onChoice(b, i) : STORY.choose(S, b, i);
@@ -248,7 +329,7 @@
     }
 
     function skipAll() {
-      if (state === 'closed') return;
+      if (state === 'closed' || state === 'sending') return;
       clearTimeout(timer);
       // 갈림길은 건너뛸 수 없다 — 앞 대화만 넘기고 고르는 자리에서 멈춘다
       var fk = -1;
@@ -277,7 +358,7 @@
     function close() {
       if (state === 'closed') return;           // Enter 연타로 두 번 닫히면 장면을 건너뛴다
       state = 'closed';
-      clearTimeout(timer);
+      clearTimeout(timer); clearInterval(typeT);
       document.removeEventListener('keydown', onKey, true);
       el.classList.add('out');
       el.style.pointerEvents = 'none';
@@ -292,6 +373,11 @@
         e.preventDefault(); e.stopPropagation();
         if (state === 'typing') rush();
         else if (state === 'next') next();
+        else if (state === 'choice') { var f = document.activeElement && document.activeElement.closest && document.activeElement.closest('.mc'); if (f) choose(+f.getAttribute('data-i')); }
+      }
+      if ((e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'ArrowLeft' || e.key === 'ArrowRight') && state === 'choice') {
+        var list = [].slice.call(pick.querySelectorAll('.mc')), at = list.indexOf(document.activeElement);
+        if (list.length) { e.preventDefault(); e.stopPropagation(); list[(at + (e.key === 'ArrowDown' || e.key === 'ArrowRight' ? 1 : -1) + list.length) % list.length].focus(); }
       }
     }
     document.addEventListener('keydown', onKey, true);
@@ -300,6 +386,7 @@
       if (c) return choose(+c.getAttribute('data-i'));
       var n = e.target.closest('[data-act="next"]');
       if (n) return next();
+      if (e.target.closest('[data-act="skip"]')) return skipAll();
       if (e.target.closest('.mm-body') && state === 'typing') rush();
     });
 
